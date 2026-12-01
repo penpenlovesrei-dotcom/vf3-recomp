@@ -5,7 +5,9 @@ CXXFLAGS ?= -std=c++20 -O2 -g -Wall -Wno-unused-function
 # -Iscsp/src/sound: the project's SCSP has lived under scsp/ since 2026-10-29, so that `git subtree`
 # can extract it. The files that stay here still say `#include "scsp_select.h"` with no path, and it
 # is this -I that makes them land right -- nothing to rewrite in soundboard, scsp_mame or scspdsp.
-CXXFLAGS += -DSLJIT_CONFIG_AUTO=1 -Isrc/core/shim_include -Iscsp/src/sound $(EXTRA_CFLAGS)
+# -Iyakuza/src/machine: the Yakuza package's reader lives under yakuza/ for the same reason, so that
+# `git subtree` can extract it; romset.cpp says #include "par.h" with no path.
+CXXFLAGS += -DSLJIT_CONFIG_AUTO=1 -Isrc/core/shim_include -Iscsp/src/sound -Iyakuza/src/machine -Iyakuza/src/sound $(EXTRA_CFLAGS)
 # The PowerPC's floating point must round each operation on its own, on every platform (no fused multiply-adds)
 PPC_FLAGS = -ffp-contract=off
 LDLIBS ?= -lz
@@ -64,14 +66,22 @@ HOST = src/host/main.cpp src/host/menu.cpp src/host/online.cpp src/host/vf3_netp
 
 CORE = src/ppc/ppc.cpp src/machine/model3.cpp src/machine/dural.cpp src/machine/romset.cpp src/machine/profile.cpp \
 	src/machine/fv2_portraits.cpp src/host/input_script.cpp \
-	src/rec/ppc_rec.cpp src/rec/vf3_map.cpp src/rec/vf3tb_map.cpp src/rec/fv2_map.cpp \
+	src/rec/ppc_rec.cpp src/rec/vf3_map.cpp src/rec/vf3tb_map.cpp src/rec/fv2_map.cpp src/rec/fv2o_map.cpp \
 	src/video/tilegen.cpp src/video/hud_names.cpp src/video/dural_cell.cpp src/video/r3d_scene.cpp src/video/r3d_raster.cpp \
 	src/video/tex3d_hd.cpp src/video/tilehd.cpp src/video/fv2_bm_name.cpp \
 	src/sound/soundboard.cpp src/sound/scsp.cpp src/sound/scspdsp.cpp src/sound/scsp_mame.cpp \
 	scsp/src/sound/scsp_trace.cpp scsp/src/sound/scsp_select.cpp scsp/src/sound/scsp_own.cpp scsp/src/sound/dsp_own.cpp src/core/mame_shim.cpp \
 	third_party/mame/m68000/m68000.cpp third_party/mame/m68000/m68000-decode.cpp \
 	third_party/mame/m68000/m68000-sdf.cpp third_party/mame/m68000/m68000-sdp.cpp \
-	third_party/mame/315-5881/crypt_315_5881.cpp
+	third_party/mame/315-5881/crypt_315_5881.cpp \
+	yakuza/src/machine/par.cpp \n	yakuza/src/sound/cri.cpp yakuza/src/sound/hca.cpp yakuza/src/sound/fv2_cri.cpp
+
+# CRI (vgmstream, ISC -- yakuza/third_party/*/COPYING.vgmstream): the HCA decoder and the @UTF reader that
+# the Yakuza package's sound bank is read with. C, built by the C++ compiler's driver, as SLJIT below is.
+CRI_OBJ = $(OBJ)/yakuza/third_party/clhca/clhca.o $(OBJ)/yakuza/third_party/criutf/cri_utf.o
+$(OBJ)/yakuza/third_party/%.o: yakuza/third_party/%.c
+	@mkdir -p $(dir $@)
+	$(CXX) -x c -O2 -w -c $< -o $@
 
 # SLJIT (BSD-2): the native code made at start-up. C, built by the C++ compiler's driver (-x c)
 SLJIT_OBJ = $(OBJ)/third_party/sljit/sljitLir.o
@@ -86,19 +96,19 @@ $(OBJ)/%.o: %.cpp
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) -MMD -MP -c $< -o $@
 
-$(BIN)/vf3run: $(call objs,$(CORE) tools/vf3run.cpp) $(SLJIT_OBJ)
+$(BIN)/vf3run: $(call objs,$(CORE) tools/vf3run.cpp) $(SLJIT_OBJ) $(CRI_OBJ)
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $^ -o $@ $(LDLIBS)
 
-$(BIN)/vf3lock: $(call objs,$(CORE) tools/vf3lock.cpp) $(SLJIT_OBJ)
+$(BIN)/vf3lock: $(call objs,$(CORE) tools/vf3lock.cpp) $(SLJIT_OBJ) $(CRI_OBJ)
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $^ -o $@ $(LDLIBS)
 
-$(BIN)/vf3soak: $(call objs,$(CORE) tools/vf3soak.cpp) $(SLJIT_OBJ)
+$(BIN)/vf3soak: $(call objs,$(CORE) tools/vf3soak.cpp) $(SLJIT_OBJ) $(CRI_OBJ)
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $^ -o $@ $(LDLIBS)
 
-$(BIN)/vf3detect: $(call objs,$(CORE) $(NET) src/host/vf3_netplay.cpp tools/vf3detect.cpp) $(SLJIT_OBJ)
+$(BIN)/vf3detect: $(call objs,$(CORE) $(NET) src/host/vf3_netplay.cpp tools/vf3detect.cpp) $(SLJIT_OBJ) $(CRI_OBJ)
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $^ -o $@ $(LDLIBS)
 
@@ -115,7 +125,7 @@ $(BIN)/delaytest: $(call objs,$(NET) tools/delaytest.cpp)
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $^ -o $@ $(LDLIBS)
 
-$(BIN)/vf3net: $(call objs,$(CORE) $(NET) src/host/vf3_netplay.cpp tools/vf3net.cpp) $(SLJIT_OBJ)
+$(BIN)/vf3net: $(call objs,$(CORE) $(NET) src/host/vf3_netplay.cpp tools/vf3net.cpp) $(SLJIT_OBJ) $(CRI_OBJ)
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $^ -o $@ $(LDLIBS)
 
@@ -129,9 +139,16 @@ $(BIN)/menutest: $(call objs,src/host/menu.cpp src/host/online.cpp src/host/vf3_
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $^ -o $@ $(SDL_LIBS) $(FT_LIBS) $(LDLIBS)
 
-$(BIN)/vf3: $(call objs,$(CORE) $(HOST) $(RML_SRC)) $(SLJIT_OBJ)
+$(BIN)/vf3: $(call objs,$(CORE) $(HOST) $(RML_SRC)) $(SLJIT_OBJ) $(CRI_OBJ)
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $^ -o $@ $(SDL_LIBS) $(FT_LIBS) $(LDLIBS) -lpthread
+
+# The Yakuza package against the MAME set, region by region (tools/machine/test_fv2_par.cpp): what says the
+# archive in Yakuza Kiwami 2 carries Fighting Vipers 2's own ROM data. Reads the player's own files, so it is
+# run by hand: build/bin/test_fv2_par <fv2.par> [fvipers2.zip]
+$(BIN)/test_fv2_par: $(call objs,src/machine/romset.cpp src/machine/profile.cpp src/machine/dural.cpp src/rec/vf3_map.cpp src/rec/vf3tb_map.cpp src/rec/fv2_map.cpp src/rec/fv2o_map.cpp yakuza/src/machine/par.cpp tools/machine/test_fv2_par.cpp)
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) $^ $(LDLIBS) -o $@
 
 # The effects DSP's two bodies against a reference that decodes MPRO in the loop (tools/sound/test_scspdsp.cpp).
 # No ROM, no window, fixed seeds. Not in `all`: `make test` builds and runs it.

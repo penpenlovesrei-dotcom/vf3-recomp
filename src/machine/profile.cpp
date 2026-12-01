@@ -231,7 +231,7 @@ const RomFile SR2_ROMS[] = {
 };
 
 const Profile VF3_REV_D = {
-	"vf3", "Virtua Fighter 3 (Revision D)", "Virtua Fighter 3", nullptr, true, REV_D_ROMS, sizeof REV_D_ROMS / sizeof REV_D_ROMS[0],
+	"vf3", "Virtua Fighter 3 (Revision D)", "Virtua Fighter 3", nullptr, true, false, REV_D_ROMS, sizeof REV_D_ROMS / sizeof REV_D_ROMS[0],
 	{ 0x10, 0, false, { 0x200000, 0x4000000, 0x2000000, 0x80000, 0x800000 } },
 	// the boot copy (docs/step1-measure.md)
 	0x710000, 0xA0000,
@@ -259,7 +259,7 @@ const Profile VF3_REV_D = {
 // Team Battle: its ROMs, and the addresses found so far; what isn't known yet is 0 (that feature off). Online: only
 // with Team Battle (the game's name "vf3tb" and its ROM's hash), its select by the mode byte (below).
 const Profile VF3_TB = {
-	"vf3tb", "Virtua Fighter 3 Team Battle", "Virtua Fighter 3 Team Battle", "vf3", true, TB_ROMS, sizeof TB_ROMS / sizeof TB_ROMS[0],
+	"vf3tb", "Virtua Fighter 3 Team Battle", "Virtua Fighter 3 Team Battle", "vf3", true, false, TB_ROMS, sizeof TB_ROMS / sizeof TB_ROMS[0],
 	{ 0x10, 0, false, { 0x200000, 0x4000000, 0x2000000, 0x80000, 0x800000 } },
 	0x710000, 0xA0000,
 	// FREE PLAY: Revision D's text 0x61F0 on (0x82CD0), its picture's table 0x82D50, drawn by bl 0x37FFC at 0x5419C (the
@@ -300,6 +300,7 @@ const Profile VF3_TB = {
 // unpacked image over instead -- the board never needed it, only the recompiler does.
 const Profile FV2_REV_A = {
 	"fvipers2", "Fighting Vipers 2 (Japan, Revision A)", "Fighting Vipers 2", nullptr, true,
+	false,                             // Yakuza Kiwami 2's archive carries the first release, not this one
 	FV2_ROMS, sizeof FV2_ROMS / sizeof FV2_ROMS[0],
 	{ 0x20, 0x29260E96, true, { 0x800000, 0x4000000, 0x4000000, 0x80000, 0x1000000 } },
 	0, 0,                              // the program: a gzip the boot stub inflates (above)
@@ -329,8 +330,13 @@ const Profile FV2_REV_A = {
 
 // The other set. Its program ROMs differ, so every address of its program is another program's: nothing of it was
 // measured, and nothing is claimed. It loads and runs; the extras this port adds to Revision A are not offered.
+//
+// This is the release Yakuza Kiwami 2 carries, and its archive is a dump of it: the four program ROMs there are
+// epr-20596 to epr-20599, each one's CRC32 this table's, with the data ROMs the two releases share
+// (yakuza/README.md). romset::load_par reads it; the sound board's ROMs are not in that archive at all.
 const Profile FV2O_REV = {
 	"fvipers2o", "Fighting Vipers 2 (Japan)", "Fighting Vipers 2", "fvipers2", false,
+	true,                              // THIS is what Yakuza Kiwami 2's archive holds (yakuza/README.md)
 	FV2O_ROMS, sizeof FV2O_ROMS / sizeof FV2O_ROMS[0],
 	{ 0x20, 0x29260E96, true, { 0x800000, 0x4000000, 0x4000000, 0x80000, 0x1000000 } },
 	0, 0,
@@ -340,14 +346,21 @@ const Profile FV2O_REV = {
 	0, 0,
 	0, 0, 0, 0, 0, 0, 0,
 	{ 0, 0, 0, 0 },
-	nullptr, 0,
+	// Its own map, made the 2026-12-01 the way Revision A's was -- tools/recomp/mkmap_run.py over a coverage run
+	// of this port's interpreter, played from Yakuza Kiwami 2's archive (20000 frames of the attract loop, the
+	// demo fight in it): 7141 entry points against Revision A's 7196. Addresses of THIS program, measured on
+	// THIS program; nothing is borrowed from the other release, whose addresses are not these.
+	//
+	// Without it the recompiler had only the interrupt entries to start from and the interpreter ran almost
+	// everything, which is what made the game slow when played from the package.
+	ppcrec::fv2o_map, ppcrec::fv2o_map_count,
 	"",
 	nullptr,
 	0,
 };
 
 const Profile SRALLY2 = {
-	"srally2", "Sega Rally 2 (Export)", "Sega Rally 2", nullptr, false, SR2_ROMS, sizeof SR2_ROMS / sizeof SR2_ROMS[0],
+	"srally2", "Sega Rally 2 (Export)", "Sega Rally 2", nullptr, false, false, SR2_ROMS, sizeof SR2_ROMS / sizeof SR2_ROMS[0],
 	{ 0x20, 0, false, { 0x800000, 0x3000000, 0x4000000, 0x80000, 0x800000 } },
 	0, 0,
 	{ 0, 0, 0, 0, 0, 0, 0 },

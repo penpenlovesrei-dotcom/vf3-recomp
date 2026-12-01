@@ -603,8 +603,10 @@ identical to the reference over the whole fight script's 4201 frames.
   state dump. Upstream has 173,000 frames of state for Virtua Fighter 3; this game has 6432.
 - **The sound has not been compared with a reference either.** It plays, and over each game's own script this
   one is about 6 dB quieter than Virtua Fighter 3 (section 16). Whether that is its own mix is not settled.
-- **`fvipers2o` has never been run.** The set is in the loader and should need nothing special, the loader
-  reading whichever gzip is in the CROM, but there is no dump of that revision here to try.
+- ~~**`fvipers2o` has never been run.**~~ **It has, from the 2026-12-01**: the Yakuza package is that very
+  release, and section 20 is what running it gave -- its own recompiler map, and its sound played out of the
+  package's CRI bank. The MAME set itself is still untried; nothing in the loader distinguishes them beyond the
+  program ROMs, which the package holds identically.
 - **The menu's music/effects split does nothing for this game** (section 16): which voice is which is read out
   of Virtua Fighter 3's sound driver, so for anything else the two sliders move together.
 - **Getting a credit in is awkward, and that needs fixing.** The PC way sets Virtua Fighter 3 to FREE PLAY and

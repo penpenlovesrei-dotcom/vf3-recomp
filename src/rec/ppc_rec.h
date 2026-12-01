@@ -35,8 +35,8 @@ struct Stats
 // Team Battle's (src/rec/vf3tb_map.cpp, learnt: tools/recomp/mklearnt.py) and Fighting Vipers 2's
 // (src/rec/fv2_map.cpp, from coverage runs of its own game). Each holds only addresses. Which one a program uses
 // is its profile's (src/machine/profile.h): there is no looking a map up by set name any more.
-extern const uint32_t vf3_map[], vf3tb_map[], fv2_map[];
-extern const size_t vf3_map_count, vf3tb_map_count, fv2_map_count;
+extern const uint32_t vf3_map[], vf3tb_map[], fv2_map[], fv2o_map[];
+extern const size_t vf3_map_count, vf3tb_map_count, fv2_map_count, fv2o_map_count;
 
 // Which instructions to compile: walked from the seeds through the direct flow, within [lo, hi)
 std::vector<uint32_t> analyse(const std::vector<uint32_t> &image, uint32_t lo, uint32_t hi, const std::vector<uint32_t> &seeds);
