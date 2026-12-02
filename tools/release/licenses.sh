@@ -48,6 +48,7 @@ BSD
 sec "SLJIT, Zoltan Herczeg (BSD-2-Clause): the native code the game is recompiled to"; cat third_party/sljit/LICENSE
 sec "RmlUi (MIT)"; cat third_party/rmlui/LICENSE.txt
 sec "robin_hood and itlib (MIT), built into RmlUi"; cat third_party/rmlui/Include/RmlUi/Core/Containers/LICENSE.txt
+sec "clHCA and the @UTF reader, from vgmstream (ISC): the sound of Fighting Vipers 2 as Yakuza Kiwami 2 carries it, decoded"; cat yakuza/third_party/clhca/COPYING.vgmstream
 sec "SDL 3 (zlib)"; tar xzf $D/SDL3.tar.gz -O SDL3-3.4.18/LICENSE.txt
 sec "FreeType (FreeType License)"
 echo "Portions of this software are copyright (c) The FreeType Project (www.freetype.org). All rights reserved."
