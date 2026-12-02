@@ -71,9 +71,13 @@ textures, a different program. Everything this port adds to Revision A was found
 Revision A's program, address by address, so none of it is offered from the archive:
 
   no free play (the archive's coin setting is the operator's, so you coin it up as a cabinet)
-  no mode rows -- no Arcade, Versus, Random, Survival, Training or online from the menu
+  no mode rows -- no Arcade, Versus, Random, Survival or Training on the first page
   no hidden fighters, no Kuhn's extra colours, no Honey's fourth costume
   no portraits and no name plates
+  no Game > Play style, no Display > Widescreen HUD, no Display > Imai Toonz Portraits
+
+Online keeps its own row, where every other game has it. The Escape menu is therefore a shorter
+page than the one the arcade set gives, and that is the whole of the difference.
 
 That is on purpose. Those are writes to fixed addresses, and the same addresses in another
 release's program are another program's: guessing them would break the game rather than add to
