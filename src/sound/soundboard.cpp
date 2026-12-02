@@ -27,9 +27,10 @@ struct SoundBoard::Bus : m68000_bus
 		switch (a >> 20) {
 		case 0x0: return b.ram[0][(a & 0xFFFFF) >> 1];
 		case 0x2: return b.ram[1][(a & 0xFFFFF) >> 1];
-		case 0x6: return word(*b.rom, a & 0x7FFFF);
+		case 0x6: return b.rom ? word(*b.rom, a & 0x7FFFF) : 0;
 		default:
-			if (a >= 0x800000) return word(*b.samples, ((b.ctrl & 0x10) ? 0x800000 : 0) + (a & 0x7FFFFF));
+			if (a >= 0x800000)
+				return b.samples ? word(*b.samples, ((b.ctrl & 0x10) ? 0x800000 : 0) + (a & 0x7FFFFF)) : 0;
 			return 0;
 		}
 	}
@@ -87,8 +88,10 @@ uint64_t SoundBoard::cycles_now() const
 void SoundBoard::reset()
 {
 	for (auto &r : ram) r.assign(0x80000, 0);
-	// the 68000 starts from the program's vectors, copied to RAM as the board does
-	for (int i = 0; i < 8; i++) ram[0][i] = Bus::word(*rom, 2 * i);
+	// the 68000 starts from the program's vectors, copied to RAM as the board does -- and with no ROM attached
+	// there are none to copy: they stay at zero, run() never starts the 68000, and the rest of the board is
+	// built all the same so that volumes, registers and the two chips answer as they always do
+	if (rom) for (int i = 0; i < 8; i++) ram[0][i] = Bus::word(*rom, 2 * i);
 	ctrl = 0;
 	now = 0;
 	frac = 0;
@@ -200,6 +203,13 @@ void SoundBoard::run(double seconds, std::vector<int16_t> &out)
 	frac += seconds * 44100.0;
 	const uint64_t samples_now = uint64_t(frac);
 	frac -= double(samples_now);
+	// Nothing attached: no 68000 to run, so the frame is silence -- in the count the clock asks for, since
+	// whoever plays it is owed a frame's worth either way -- and the board's own clock moves as it would have.
+	if (!attached()) {
+		now += samples_now * 256;
+		out.insert(out.end(), size_t(samples_now) * 2, 0);
+		return;
+	}
 	const uint64_t end = (now / 256 + samples_now) * 256;
 	while (now < end) {
 		// at most a sample at a time: a timer the 68000 sets again in its interrupt (the sound driver's tick, timer A

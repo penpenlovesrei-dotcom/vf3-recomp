@@ -2,7 +2,10 @@
 # ROM-derived data lives in build/ and outside the repo, and is never committed.
 CXX ?= clang++
 CXXFLAGS ?= -std=c++20 -O2 -g -Wall -Wno-unused-function
-CXXFLAGS += -DSLJIT_CONFIG_AUTO=1 -Isrc/core/shim_include $(EXTRA_CFLAGS)
+# -Iyakuza/src/machine, -Iyakuza/src/sound: the Yakuza package's reader and its sound bank live under
+# yakuza/ as a subtree of their own, so that `git subtree` can extract them; romset.cpp says
+# #include "par.h" and main.cpp #include "fv2_cri.h", neither with a path.
+CXXFLAGS += -DSLJIT_CONFIG_AUTO=1 -Isrc/core/shim_include -Iyakuza/src/machine -Iyakuza/src/sound $(EXTRA_CFLAGS)
 # The PowerPC's floating point must round each operation on its own, on every platform (no fused multiply-adds)
 PPC_FLAGS = -ffp-contract=off
 LDLIBS ?= -lz
@@ -60,11 +63,20 @@ NET = src/net/session.cpp src/net/link.cpp src/net/room_link.cpp src/net/stun.cp
 HOST = src/host/main.cpp src/host/menu.cpp src/host/online.cpp src/host/i18n.cpp src/host/text.cpp src/host/links.cpp src/host/vf3_netplay.cpp src/host/sysinfo.cpp src/host/d3d11_map.cpp src/gpu/r3d_gpu.cpp $(NET)
 
 CORE = src/ppc/ppc.cpp src/machine/model3.cpp src/machine/dural.cpp src/machine/romset.cpp src/machine/fv2_portraits.cpp src/machine/profile.cpp src/host/input_script.cpp \
-	src/rec/ppc_rec.cpp src/rec/vf3_map.cpp src/rec/vf3tb_map.cpp src/rec/fv2_map.cpp src/video/tilegen.cpp src/video/hud_names.cpp src/video/dural_cell.cpp src/video/r3d_scene.cpp src/video/r3d_raster.cpp src/video/tex3d_hd.cpp src/video/fv2_kuhn_name.cpp src/video/fv2_bm_name.cpp src/video/fv2_hud_name.cpp \
+	src/rec/ppc_rec.cpp src/rec/vf3_map.cpp src/rec/vf3tb_map.cpp src/rec/fv2_map.cpp src/rec/fv2o_map.cpp src/video/tilegen.cpp src/video/hud_names.cpp src/video/dural_cell.cpp src/video/r3d_scene.cpp src/video/r3d_raster.cpp src/video/tex3d_hd.cpp src/video/fv2_kuhn_name.cpp src/video/fv2_bm_name.cpp src/video/fv2_hud_name.cpp \
 	src/sound/soundboard.cpp src/sound/scsp.cpp src/sound/scspdsp.cpp src/core/mame_shim.cpp \
 	third_party/mame/m68000/m68000.cpp third_party/mame/m68000/m68000-decode.cpp \
 	third_party/mame/m68000/m68000-sdf.cpp third_party/mame/m68000/m68000-sdp.cpp \
-	third_party/mame/315-5881/crypt_315_5881.cpp
+	third_party/mame/315-5881/crypt_315_5881.cpp \
+	yakuza/src/machine/par.cpp \
+	yakuza/src/sound/cri.cpp yakuza/src/sound/hca.cpp yakuza/src/sound/fv2_cri.cpp
+
+# CRI (vgmstream, ISC -- yakuza/third_party/*/COPYING.vgmstream): the HCA decoder and the @UTF reader that
+# the Yakuza package's sound bank is read with. C, built by the C++ compiler's driver, as SLJIT below is.
+CRI_OBJ = $(OBJ)/yakuza/third_party/clhca/clhca.o $(OBJ)/yakuza/third_party/criutf/cri_utf.o
+$(OBJ)/yakuza/third_party/%.o: yakuza/third_party/%.c
+	@mkdir -p $(dir $@)
+	$(CXX) -x c -O2 -w -c $< -o $@
 
 # SLJIT (BSD-2): the native code made at start-up. C, built by the C++ compiler's driver (-x c)
 SLJIT_OBJ = $(OBJ)/third_party/sljit/sljitLir.o
@@ -79,19 +91,19 @@ $(OBJ)/%.o: %.cpp
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) -MMD -MP -c $< -o $@
 
-$(BIN)/vf3run: $(call objs,$(CORE) tools/vf3run.cpp) $(SLJIT_OBJ)
+$(BIN)/vf3run: $(call objs,$(CORE) tools/vf3run.cpp) $(SLJIT_OBJ) $(CRI_OBJ)
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $^ -o $@ $(LDLIBS)
 
-$(BIN)/vf3lock: $(call objs,$(CORE) tools/vf3lock.cpp) $(SLJIT_OBJ)
+$(BIN)/vf3lock: $(call objs,$(CORE) tools/vf3lock.cpp) $(SLJIT_OBJ) $(CRI_OBJ)
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $^ -o $@ $(LDLIBS)
 
-$(BIN)/vf3soak: $(call objs,$(CORE) tools/vf3soak.cpp) $(SLJIT_OBJ)
+$(BIN)/vf3soak: $(call objs,$(CORE) tools/vf3soak.cpp) $(SLJIT_OBJ) $(CRI_OBJ)
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $^ -o $@ $(LDLIBS)
 
-$(BIN)/vf3detect: $(call objs,$(CORE) $(NET) src/host/vf3_netplay.cpp tools/vf3detect.cpp) $(SLJIT_OBJ)
+$(BIN)/vf3detect: $(call objs,$(CORE) $(NET) src/host/vf3_netplay.cpp tools/vf3detect.cpp) $(SLJIT_OBJ) $(CRI_OBJ)
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $^ -o $@ $(LDLIBS)
 
@@ -124,11 +136,11 @@ snapfuzz:
 ifeq ($(OBJ),build/asan/obj)
 $(OBJ)/third_party/mame/m68000/%.o: CXXFLAGS = -std=c++20 -O1 -g0 -Isrc/core/shim_include -DSLJIT_CONFIG_AUTO=1
 endif
-$(BIN)/snapfuzz: $(call objs,$(CORE) $(NET) src/host/vf3_netplay.cpp tools/snapfuzz.cpp) $(SLJIT_OBJ)
+$(BIN)/snapfuzz: $(call objs,$(CORE) $(NET) src/host/vf3_netplay.cpp tools/snapfuzz.cpp) $(SLJIT_OBJ) $(CRI_OBJ)
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $^ -o $@ $(LDLIBS) -lpthread
 
-$(BIN)/vf3net: $(call objs,$(CORE) $(NET) src/host/vf3_netplay.cpp tools/vf3net.cpp) $(SLJIT_OBJ)
+$(BIN)/vf3net: $(call objs,$(CORE) $(NET) src/host/vf3_netplay.cpp tools/vf3net.cpp) $(SLJIT_OBJ) $(CRI_OBJ)
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $^ -o $@ $(LDLIBS)
 
@@ -143,7 +155,7 @@ $(BIN)/netfuzz: $(NET) tools/netfuzz.cpp
 	$(CXX) -std=c++20 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer $^ -o $@ $(LDLIBS)
 
 # menutest: the Online pages drawn offscreen to pictures (SDL_VIDEO_DRIVER=offscreen)
-$(BIN)/menutest: $(call objs,src/host/menu.cpp src/host/online.cpp src/host/i18n.cpp src/host/text.cpp src/host/links.cpp src/host/vf3_netplay.cpp src/machine/model3.cpp src/machine/dural.cpp src/machine/romset.cpp src/machine/fv2_portraits.cpp src/machine/profile.cpp src/rec/vf3_map.cpp src/rec/vf3tb_map.cpp src/ppc/ppc.cpp $(NET) tools/menutest.cpp $(RML_SRC))
+$(BIN)/menutest: $(call objs,src/host/menu.cpp src/host/online.cpp src/host/i18n.cpp src/host/text.cpp src/host/links.cpp src/host/vf3_netplay.cpp src/machine/model3.cpp src/machine/dural.cpp src/machine/romset.cpp src/machine/fv2_portraits.cpp src/machine/profile.cpp src/rec/vf3_map.cpp src/rec/vf3tb_map.cpp src/rec/fv2_map.cpp src/rec/fv2o_map.cpp third_party/mame/315-5881/crypt_315_5881.cpp yakuza/src/machine/par.cpp src/ppc/ppc.cpp $(NET) tools/menutest.cpp $(RML_SRC))
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $^ -o $@ $(SDL_LIBS) $(FT_LIBS) $(LDLIBS)
 
@@ -154,9 +166,16 @@ $(BIN)/langtest: $(call objs,src/host/i18n.cpp src/host/text.cpp tools/langtest.
 	$(CXX) $(CXXFLAGS) $^ -o $@ $(SDL_LIBS) $(FT_LIBS)
 $(OBJ)/tools/langtest.o: CXXFLAGS += $(FT_CFLAGS)
 
-$(BIN)/fv2: $(call objs,$(CORE) $(HOST) $(RML_SRC)) $(SLJIT_OBJ)
+$(BIN)/fv2: $(call objs,$(CORE) $(HOST) $(RML_SRC)) $(SLJIT_OBJ) $(CRI_OBJ)
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $^ -o $@ $(SDL_LIBS) $(FT_LIBS) $(LDLIBS) -lpthread
+
+# The Yakuza package against the MAME set, region by region (tools/machine/test_fv2_par.cpp): what says the
+# archive in Yakuza Kiwami 2 carries Fighting Vipers 2's own ROM data. Reads the player's own files, so it is
+# run by hand: build/bin/test_fv2_par <fv2.par> [fvipers2.zip]
+$(BIN)/test_fv2_par: $(call objs,src/machine/romset.cpp src/machine/profile.cpp src/machine/dural.cpp src/rec/vf3_map.cpp src/rec/vf3tb_map.cpp src/rec/fv2_map.cpp src/rec/fv2o_map.cpp third_party/mame/315-5881/crypt_315_5881.cpp yakuza/src/machine/par.cpp tools/machine/test_fv2_par.cpp)
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) $^ $(LDLIBS) -o $@
 
 clean:
 	rm -rf build
@@ -173,6 +192,6 @@ test: $(BIN)/langtest $(BIN)/menutest
 -include $(shell find $(OBJ) -name '*.d' 2>/dev/null)
 
 # vf3watchsound: a late watcher's match sound after its catch-up against a from-the-start watcher's (join points swept)
-$(BIN)/vf3watchsound: $(call objs,$(CORE) $(NET) src/host/vf3_netplay.cpp tools/vf3watchsound.cpp) $(SLJIT_OBJ)
+$(BIN)/vf3watchsound: $(call objs,$(CORE) $(NET) src/host/vf3_netplay.cpp tools/vf3watchsound.cpp) $(SLJIT_OBJ) $(CRI_OBJ)
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $^ -o $@ $(LDLIBS)

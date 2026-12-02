@@ -1,0 +1,20 @@
+# A long arcade route from the package, to see which banks a real fight asks for.
+# Coins (the game is set to two a credit), Start, a fighter, then random play for minutes, with more
+# coins fed in along the way so that a loss continues instead of ending the run.
+1500 press p1.coin
++30 press p1.coin
++30 press p1.coin
++30 press p1.coin
++60 press p1.start
++300 press p1.punch
++100 mark picked
++300 random p1 20261202
++9000 press p1.coin
++30 press p1.coin
++30 press p1.start
++3000 press p1.coin
++30 press p1.coin
++30 press p1.start
++3000 random p1 off
++60 mark done
++10 quit

@@ -390,7 +390,11 @@ uint8_t Scsi::read(unsigned reg)
 
 bool Model3::load(const std::string &zip, std::string &error)
 {
-	romset::result r = romset::load(zip, *profile);
+	// A Yakuza package instead of a zip (yakuza/README.md): the file says which program it holds the same way,
+	// by the ROM data in it, and from there everything below is the same board with the same regions.
+	const Profile *in_par = romset::set_in_par(zip);
+	if (in_par) profile = in_par;
+	romset::result r = in_par ? romset::load_par(zip, *profile) : romset::load(zip, *profile);
 	if (!r.ok) {
 		error = r.error;
 		return false;
@@ -399,6 +403,7 @@ bool Model3::load(const std::string &zip, std::string &error)
 	banked = std::move(r.banked);
 	vrom = std::move(r.vrom);
 	sound_rom = std::move(r.sound);
+	sound_roms = r.sound_roms;
 	samples = std::move(r.samples);
 	unpacked_program = std::move(r.program);
 	set = r.set;

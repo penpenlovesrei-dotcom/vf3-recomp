@@ -592,6 +592,104 @@ RAM to be recompiled, so it is interpreted, and 960 frames at 57.5 Hz is 16.7 s 
 Checked after the change: Virtua Fighter 3 still identical on all five counts, and Fighting Vipers 2 still
 identical to the reference over the whole fight script's 4201 frames.
 
+## 20. The first release, run at last, out of Yakuza Kiwami 2
+
+Section 19 said `fvipers2o` had never been run and there was no dump of it to try. There was one: the archive
+*Yakuza Kiwami 2* carries this game in holds that very program, and `yakuza/README.md` is how it is read. So
+this section is what running it gave, the 2026-12-01 and the 2026-12-02.
+
+### It closed before the first frame, and no headless run could have caught it
+
+`vf3.exe` on the package exited 139 with nothing on stderr. `SoundBoard::reset()` reads eight words out of the
+68000's ROM to seed its RAM, and the package has no sound ROM: a null dereference on the first reset. No
+headless run could reach it -- `vf3run` builds no sound board at all -- which is why the port had been called
+working from the package the day before. `attached()` now guards `reset()`, `run()` and `Bus::peek`, and a
+board with nothing attached hands back silence of the right length instead of dying.
+
+### It ran at half speed, and the archive had nothing to do with it
+
+The same cause as section 19 and a different place: the profile. `m3::FV2O_REV` carried no recompiler map, so
+`vf3run --rec` reported some **690 million cycles run "without code"**. A 20000-frame coverage run of the
+attract loop, played from the package, gave `src/rec/fv2o_map.cpp`: **7141 entry points**, and the profile
+carries it.
+
+| Fighting Vipers 2, first release, headless | Before | After |
+| --- | --- | --- |
+| cycles the interpreter ran without a map | 690 million | **0** |
+| frames a second | 38 | **71** |
+
+### And it was still slow in the window, for a second reason, and the window was the only place it showed
+
+The map above was measured headless, and headless the game went full speed. In the window it ran at 49 frames
+a second with the board costing 19.9 ms a frame, where Revision A from the zip -- the same binary, the same
+minute -- gave 57.5 and 3.52 ms. So the board was running on the interpreter, with a map it had.
+
+The log said it in one line, and the line had been there all along:
+
+    recompiled from RAM after the boot (66247 words the game had patched): 0 instructions in 2 ms
+
+**Zero instructions, reported as a success.** The host runs the boot unseen for `profile::boot_frames` frames
+and then rebuilds the native code from RAM, because the game patches its own program and one disagreeing word
+turns the whole recompiler off (section 19). `FV2O_REV` declares **no boot** -- its figure is 0, nothing having
+been measured on this release -- so that loop ran zero frames and the rebuild happened at frame 0, with RAM
+still all zeros. It built nothing, found nothing to disagree with it, and so passed the test
+`rec.mismatch_count() == 0`: the recompiler stayed built from zeros for the whole session, and the interpreter
+ran the game.
+
+It is section 19's trap come back by another door, and the fix is to stop trusting that test alone: a rebuild
+that makes **no instructions** has settled nothing, it means the program is not in RAM yet. The host now says
+so, and tries again twice a second until RAM holds the program:
+
+    the program is not in RAM yet (this profile declares no boot): the native code is made again as soon as it is
+    recompiled from RAM once the boot had unpacked the program (66247 words the game had patched): 66332 instructions in 86 ms
+
+| Fighting Vipers 2 in the window, 4x, the GPU renderer | the first release | Revision A |
+| --- | --- | --- |
+| before | 49 frames/s, the board 19.9 ms | 57.5, the board 3.52 ms |
+| after | **57.5 frames/s, the board 3.00 ms** | unchanged |
+
+`boot_frames` is left at 0, which is the truth: where this program reaches its SEGA logo has not been measured,
+and Revision A's 960 is not this program's to borrow. The cost of leaving it is that the player watches this
+game's own 16 seconds of boot instead of it running unseen behind the loading screen.
+
+### And the sound is the package's own, with no arcade ROM anywhere near it
+
+The archive has neither of the sound board's two ROMs, and **nothing is borrowed to fill them**: the two ways
+of playing this game stand apart, `fvipers2.zip` alone or the package alone. An earlier state of `romset.cpp`
+read a MAME zip beside the archive for those two; that is gone.
+
+What the package has instead is CRI's bank -- `fv2.acb`, 595 cues with an AFS2 archive of its own holding the
+340 effects and voices, and `fv2.awb`, 20 HCA streams of music. And the thing that makes it playable rather
+than a guessing game is that **every cue's `CueId` is the command the game sends**: `0xA0_<bank>_<index>`, the
+triple the main board hands its sound board, on all 595 of them. The trigger table ships inside the package.
+
+The chain had to be followed properly to get there. Cue -> `Synth[ReferenceIndex]` looks right and is wrong
+for **190 of the 595**: the cues are ReferenceType 3, so the index is a Sequence's, and the waveform is
+`Synth[Sequence.TrackIndex[0]]`. `CueTable.Length` against the waveform's own duration is what caught it --
+548 of 555 agreeing through the track chain, against far fewer through the shortcut -- and `A0 30 00`, the
+SEGA logo, resolving at last.
+
+### What a real fight asks for, and the seven bytes that answer themselves
+
+The attract loop only asks for four banks. Getting a fight out of this release took coins rather than free
+play: `VF3_FREE_PLAY` has no address for this program, so a script that asks for it prints "couldn't set
+FREE PLAY" and never leaves the attract. `tools/scripts/fv2-long.txt` coins its way in instead.
+
+Played from the package and replayed through `fv2cri::Sound` by `yakuza/tools/sound/play_midi`, the
+2026-12-02:
+
+    884 commands, 81 distinct, over eleven banks
+    0x14 0x25 0x26 0x28 0x2B 0x2C 0x2D 0x2E 0x30, the control words of 0x00
+    8 pieces of music asked for, 35 stops
+    0 commands with no cue of their own
+
+The seven that resolve to nothing are **two distinct commands whose bank the arcade's own driver refuses**:
+six `A1 0B 02` and one `A0 03 60`. `0x6025F2` rejects a bank below `0x10` or at `0x60` and above before it
+looks at its tables at all, so those bytes ask the board for nothing either. `fv2_cri.cpp`
+counts them apart from the unknowns for that reason, and the count of unknowns is zero.
+
+Confirmed by ear, the music and the effects both.
+
 ## What is still missing
 
 - **The pictures are still not compared with the reference.** The CPU's state and RAM now are, over 6432 frames
@@ -599,8 +697,10 @@ identical to the reference over the whole fight script's 4201 frames.
   state dump. Upstream has 173,000 frames of state for Virtua Fighter 3; this game has 6432.
 - **The sound has not been compared with a reference either.** It plays, and over each game's own script this
   one is about 6 dB quieter than Virtua Fighter 3 (section 16). Whether that is its own mix is not settled.
-- **`fvipers2o` has never been run.** The set is in the loader and should need nothing special, the loader
-  reading whichever gzip is in the CROM, but there is no dump of that revision here to try.
+- ~~**`fvipers2o` has never been run.**~~ **It has, from the 2026-12-01**: the Yakuza package is that very
+  release, and section 20 is what running it gave -- its own recompiler map, and its sound played out of the
+  package's CRI bank. The MAME set itself is still untried; nothing in the loader distinguishes them beyond the
+  program ROMs, which the package holds identically.
 - **The menu's music/effects split does nothing for this game** (section 16): which voice is which is read out
   of Virtua Fighter 3's sound driver, so for anything else the two sliders move together.
 - **Getting a credit in is awkward, and that needs fixing.** The PC way sets Virtua Fighter 3 to FREE PLAY and

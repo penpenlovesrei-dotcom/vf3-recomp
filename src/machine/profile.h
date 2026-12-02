@@ -49,6 +49,10 @@ struct Profile
 	const char *name;    // the window's and the menu's ("Virtua Fighter 3")
 	const char *parent;  // a clone's: the set its other ROMs are in (a split zip takes them from that zip beside it)
 	bool online;         // online play (needs the FREE PLAY patch, the select and the score: all known)
+	// This program comes in a Yakuza package too: one PARC archive (fv2.par) whose files are the board's own
+	// regions, as Yakuza Kiwami 2 carries Fighting Vipers 2. Only Revision A's data is in that archive, and
+	// romset::load_par checks it against that set before anything else. See yakuza/README.md.
+	bool yakuza_par;
 	const RomFile *roms;
 	size_t rom_count;
 

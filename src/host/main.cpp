@@ -142,6 +142,9 @@
 #include "../machine/romset.h"
 #include "../rec/ppc_rec.h"
 #include "../sound/soundboard.h"
+// The Yakuza package's own sound, which stands in for the whole sound board when the game is played from
+// that package: it takes the same MIDI and gives the same samples (yakuza/src/sound/fv2_cri.h).
+#include "fv2_cri.h"
 #include "../sound/coin_sound.h"
 #include "../video/tilegen.h"
 #include "../video/tile_worker.h"
@@ -931,6 +934,11 @@ std::filesystem::path set_zip(const std::filesystem::path &dir)
 		const std::filesystem::path z = dir / (std::string((*p)->set) + ".zip");
 		if (std::filesystem::is_regular_file(z, ec) && !romset::sets_in(z.string()).empty()) return z;
 	}
+	// The Yakuza package, which is no zip and carries no set name of its own: it goes by the name it has in
+	// the game it comes from (yakuza/README.md). Looked for after the zips, so a folder with a MAME set in it
+	// is found exactly as it always was.
+	const std::filesystem::path par = dir / "fv2.par";
+	if (std::filesystem::is_regular_file(par, ec) && romset::set_in_par(par.string())) return par;
 	return dir / (std::string(m3::PROFILES[0]->set) + ".zip");
 }
 
@@ -961,8 +969,13 @@ bool first_launch(const std::string &data, const std::string &keep, const std::s
 	};
 	std::string problem;
 	auto check = [&](const fs::path &z) -> bool {
+		// A Yakuza package is no zip, and says which program it holds by the ROM data in it rather than by the
+		// CRCs in a directory (yakuza/README.md): read as a zip it would be turned away here, and the player
+		// would be asked for a set they already have.
+		const m3::Profile *in_par = romset::set_in_par(z.string());
 		const std::vector<const m3::Profile *> sets = romset::sets_in(z.string());
-		romset::result r = romset::load(z.string(), sets.empty() ? m3::VF3_REV_D : *sets[0]);
+		romset::result r = in_par ? romset::load_par(z.string(), *in_par)
+		                          : romset::load(z.string(), sets.empty() ? m3::VF3_REV_D : *sets[0]);
 		if (r.ok) { out = z.string(); return true; }
 		problem = r.error + "\n\n";
 		return false;
@@ -1004,7 +1017,7 @@ bool first_launch(const std::string &data, const std::string &keep, const std::s
 		struct pick { std::atomic<bool> done{ false }; bool failed = false; std::vector<std::string> files; } chosen;
 		static std::string filter_name;
 		filter_name = tr::G_ZIP_FILTER;
-		static const SDL_DialogFileFilter filters[] = { { filter_name.c_str(), "zip" } };
+		static const SDL_DialogFileFilter filters[] = { { filter_name.c_str(), "zip;par" } };
 		SDL_ShowOpenFileDialog([](void *ud, const char *const *list, int) {
 			auto *c = static_cast<pick *>(ud);
 			if (!list) c->failed = true;
@@ -1024,8 +1037,12 @@ bool first_launch(const std::string &data, const std::string &keep, const std::s
 		}
 		if (chosen.files.empty()) return false;
 		const std::string f = chosen.files[0];
+		// A Yakuza package says which program it holds by the ROM data in it, a zip by the CRCs in its
+		// directory: either way the file itself decides, and nothing on the command line has to.
+		const m3::Profile *in_par = romset::set_in_par(f);
 		const std::vector<const m3::Profile *> sets = romset::sets_in(f);
-		romset::result r = romset::load(f, sets.empty() ? m3::VF3_REV_D : *sets[0]);
+		romset::result r = in_par ? romset::load_par(f, *in_par)
+		                          : romset::load(f, sets.empty() ? m3::VF3_REV_D : *sets[0]);
 		if (!r.ok) {
 			note = tr::fill(tr::ROMS_NOT_A_SET, { { "file", fs::path(f).filename().string() }, { "why", r.error }, { "where", where } });
 			continue;
@@ -1034,7 +1051,7 @@ bool first_launch(const std::string &data, const std::string &keep, const std::s
 		std::string why;
 		// kept under its set's own name, whichever game was picked (Team Battle's whole set vf3tb.zip, a set of
 		// both, Revision D's vf3.zip, Fighting Vipers 2's fvipers2.zip)
-		const fs::path into_zip = into / (r.set + ".zip");
+		const fs::path into_zip = into / (in_par ? std::string("fv2.par") : r.set + ".zip");
 		if (!fs::equivalent(f, into_zip, ec) && !copy_whole(f, into_zip, why)) {
 			note = tr::fill(tr::ROMS_NO_COPY, { { "folder", into.string() }, { "why", why } });
 			continue;
@@ -1057,6 +1074,10 @@ std::vector<std::pair<const m3::Profile *, std::string>> game_zips(const std::st
 		const fs::path z = dir / (std::string((*p)->set) + ".zip");
 		if (fs::is_regular_file(z, ec)) zips.push_back(z.string());
 	}
+	// and the Yakuza package beside them, if it is there: it holds the first release, which no zip in this
+	// folder need hold, so it is one more way to play and is listed as one.
+	const fs::path par = dir / "fv2.par";
+	const m3::Profile *par_set = fs::is_regular_file(par, ec) ? romset::set_in_par(par.string()) : nullptr;
 	if (std::find(zips.begin(), zips.end(), zip) == zips.end()) zips.insert(zips.begin(), zip);
 	std::vector<std::pair<const m3::Profile *, std::string>> out;
 	for (const m3::Profile *const *p = m3::PROFILES; *p; p++) {
@@ -1066,6 +1087,7 @@ std::vector<std::pair<const m3::Profile *, std::string>> game_zips(const std::st
 			if (std::find(sets.begin(), sets.end(), *p) == sets.end()) continue;
 			if (from.empty() || fs::path(z).stem() == (*p)->set) from = z;
 		}
+		if (from.empty() && par_set == *p) from = par.string();
 		if (!from.empty()) out.push_back({ *p, from });
 	}
 	return out;
@@ -1173,6 +1195,17 @@ struct Game
 	ppcrec::Rec rec;
 	bool recompiled = false;
 	SoundBoard sound;
+	// THE OTHER SOUND, and there is never a mix of the two: the arcade board above when the game is played
+	// from a MAME set, this one when it is played from the Yakuza package. fv2cri::Sound takes exactly what
+	// SoundBoard takes and gives exactly what it gives, so every site below says snd_* and none of them has
+	// to know which is playing.
+	fv2cri::Sound cri;
+	bool cri_on = false;
+	void snd_midi(uint8_t b) { if (cri_on) cri.midi_in(b); else sound.midi_in(b); }
+	void snd_run(double seconds, std::vector<int16_t> &out) { if (cri_on) cri.run(seconds, out); else sound.run(seconds, out); }
+	void snd_reset() { if (cri_on) cri.reset(); else sound.reset(); }
+	void snd_gain(double g) { cri.gain = g; sound.gain = g; }
+	void snd_volumes(float music, float effects) { cri.set_volumes(music, effects); sound.set_volumes(music, effects); }
 	video::TileGen tiles;
 	// the tile lines drawn on a thread of their own as the game reaches each (their registers copied): half a
 	// fight frame's time on the game's own thread before (2.8 of 5.5 ms; a Steam Deck's ~4-5 of 11)
@@ -1220,10 +1253,27 @@ struct Game
 						st.instructions, st.native, st.code_bytes / 1024, st.ms);
 			} else fprintf(stderr, "couldn't recompile the game (no executable memory?): running it on the slower interpreter instead\n");
 		}
-		sound.attach(&board.sound_rom, &board.samples);
-		// the match found chime: the game's coin sound, made by a sound board of its own on a thread of its own (about
-		// 0.4 s of work, done long before any match; the ROM's sound program and samples stay as loaded)
-		coin = std::async(std::launch::async, [this] { return chime::coin_or_bell(coin_sound::make(board.sound_rom, board.samples, LEVEL), coin_sound::RATE); }).share();
+		// THE SOUND, one of the two ways and never a mix of them. A MAME set brings the arcade's sound board with
+		// its two ROMs, and it runs as it always has. The Yakuza package has NEITHER of them -- that version plays
+		// recorded streams instead -- so the 68000 and the two SCSPs are left alone and the package's own bank plays:
+		// fv2.acb and fv2.awb in the `sound` folder beside the archive, where that package keeps them
+		// (yakuza/README.md). Nothing of one way is borrowed for the other; with no bank there the game is silent
+		// and says so.
+		if (board.sound_roms) {
+			sound.attach(&board.sound_rom, &board.samples);
+			// the match found chime: the game's coin sound, made by a sound board of its own on a thread of its own (about
+			// 0.4 s of work, done long before any match; the ROM's sound program and samples stay as loaded)
+			coin = std::async(std::launch::async, [this] { return chime::coin_or_bell(coin_sound::make(board.sound_rom, board.samples, LEVEL), coin_sound::RATE); }).share();
+		} else {
+			const std::filesystem::path beside = std::filesystem::path(zip).parent_path() / "sound";
+			std::string why;
+			if (cri.load(beside.string(), why)) {
+				cri_on = true;
+				fprintf(stderr, "the sound from the package's own bank, %s\n", beside.string().c_str());
+			} else {
+				fprintf(stderr, "no sound board in the package and no bank beside the archive (%s): silent\n", why.c_str());
+			}
+		}
 		// the music/effects split reads Virtua Fighter 3's sound driver, and the DSP's MADRS mirror is the game's
 		// own (scsp.h): both are Virtua Fighter 3's, neither is Fighting Vipers 2's
 		sound.driver_known = board.set == "vf3" || board.set == "vf3tb";
@@ -1255,22 +1305,47 @@ struct Game
 	// again from RAM as it stands, it agrees and runs natively. A game that patched nothing has nothing to do
 	// here -- Virtua Fighter 3 never comes past the first line.
 	bool rebuilt_after_boot = false;   // (the check below is made once, when the boot is over)
+	// A PROFILE THAT DECLARES NO BOOT -- boot_frames 0, because nothing of that program's boot was ever measured,
+	// as for the first release -- reaches the check below at FRAME 0, when the program RAM is still all zeros. Built
+	// from that, the recompiler holds nothing and agrees with nothing: 0 instructions, and not one word in
+	// disagreement left to ask for another try. The game then runs on the interpreter for good, which is a sixth of
+	// its speed (49 frames a second in the window against 57, measured the 2026-12-01). So a build that yields NO
+	// INSTRUCTION is not taken: it is noted, and tried again every thirty frames until the boot has unpacked the
+	// program (settle_recompiler, called beside hold_roster in the main loop).
+	bool rebuild_pending = false;
+	size_t patched_words = 0;
 	// `when` only names the moment in the log: this is called from the boot, as soon as the program has
 	// stopped moving, and once more when the boot is over (the roster patch goes in between the two).
 	void rebuild_from_ram_if_stale(const char *when = "after the boot")
 	{
-		if (!recompiled || rec.mismatch_count() == 0) return;
+		if (!recompiled) return;
 		const size_t n = rec.mismatch_count();
+		if (n == 0 && !rebuild_pending) return;
+		if (n > 0) patched_words = n;
 		std::vector<uint32_t> img = board.ram_program_image(built_image.size());
 		ppcrec::Stats st;
-		if (rec.build(board.cpu, img, board.profile->map, board.profile->map_count, &st) && rec.mismatch_count() == 0) {
+		const bool built = rec.build(board.cpu, img, board.profile->map, board.profile->map_count, &st);
+		if (built && rec.mismatch_count() == 0 && st.instructions > 0) {
+			const bool late = rebuild_pending;
 			built_image = std::move(img);
+			rebuild_pending = false;
 			fprintf(stderr, "recompiled from RAM %s (%zu words the game had patched): %zu instructions in %.0f ms\n",
-			        when, n, st.instructions, st.ms);
+			        late ? "once the boot had unpacked the program" : when, patched_words, st.instructions, st.ms);
+		} else if (built && st.instructions == 0) {
+			if (!rebuild_pending)
+				fprintf(stderr, "the program is not in RAM yet (this profile declares no boot): the native code is "
+				        "made again as soon as it is\n");
+			rebuild_pending = true;
 		} else {
 			fprintf(stderr, "the game patched %zu words of its own program and the rebuild didn't settle it %s: "
-			        "the interpreter runs everything\n", n, when);
+			        "the interpreter runs everything\n", patched_words, when);
 		}
+	}
+	// The retry that goes with it, and it costs nothing where there is nothing to retry.
+	void settle_recompiler(uint64_t frame)
+	{
+		if (!rebuild_pending || frame % 30 != 0) return;
+		rebuild_from_ram_if_stale();
 	}
 	// Fighting Vipers 2's hidden fighters, held open. The patch is in RAM, so it waits for the boot to unpack the
 	// program; Model3::unlock_roster reads before it writes and says whether it wrote, so this can be called as
@@ -1382,10 +1457,10 @@ struct Game
 						unheard.pop_front();
 						sound_busy = true;
 						lk.unlock();
-						for (uint8_t b : midi) sound.midi_in(b);
+						for (uint8_t b : midi) snd_midi(b);
 						midi.clear();
 						out.clear();
-						sound.run(1.0 / FRAME_HZ, out);
+						snd_run(1.0 / FRAME_HZ, out);
 						lk.lock();
 						sound_busy = false;
 						sound_cv.notify_all();
@@ -1398,10 +1473,10 @@ struct Game
 						sound_midi.clear();
 						sound_busy = true;   // (reset_host waits for it)
 						lk.unlock();
-						for (uint8_t b : midi) sound.midi_in(b);
+						for (uint8_t b : midi) snd_midi(b);
 						midi.clear();
 						out.clear();
-						sound.run(1.0 / FRAME_HZ, out);
+						snd_run(1.0 / FRAME_HZ, out);
 						SDL_PutAudioStreamData(to, out.data(), int(out.size() * sizeof(int16_t)));
 						fed = true;
 						lk.lock();
@@ -1414,9 +1489,9 @@ struct Game
 				if (sound_quit) return;
 				if (free_stream) continue;
 				lk.unlock();
-				for (uint8_t b : sound_midi) sound.midi_in(b);
+				for (uint8_t b : sound_midi) snd_midi(b);
 				sound_out.clear();
-				sound.run(1.0 / FRAME_HZ, sound_out);
+				snd_run(1.0 / FRAME_HZ, sound_out);
 				if (!sound_job_on) sound_out.clear();
 				lk.lock();
 				sound_busy = false;
@@ -1453,7 +1528,7 @@ struct Game
 			sound_out.clear();
 			sound_midi.clear();
 			unheard.clear();
-			sound.reset();
+			snd_reset();
 		}
 		builder.clear_cache();
 		have_prev = false;
@@ -3905,8 +3980,8 @@ int main(int argc, char **argv)
 		} else fprintf(stderr, "no audio: %s\n", SDL_GetError());
 	}
 	game.sound_wait();
-	game.sound.gain = LEVEL * cfg.volume / 100.0;
-	game.sound.set_volumes(cfg.music / 100.0f, cfg.effects / 100.0f);
+	game.snd_gain(LEVEL * cfg.volume / 100.0);
+	game.snd_volumes(cfg.music / 100.0f, cfg.effects / 100.0f);
 	const int frame_bytes = int(SOUND_RATE / FRAME_HZ) * 4;
 	constexpr double MATCH_QUEUED = 4.0;   // (a match's: the sound thread keeps it there, to the real clock)
 	constexpr double QUEUED = 3.0;   // (3.5 when the sound was made in the frame's own time: it's a frame later now; 2.5 kept it near
@@ -4439,19 +4514,19 @@ int main(int argc, char **argv)
 			[&] { return tr::fill(tr::N_PERCENT, { { "n", std::to_string(cfg.volume) } }); },
 			[&](int d) {
 				cfg.volume = std::clamp(cfg.volume + 10 * d, 0, 100); cfg_dirty = true;
-				game.sound_do([&] { game.sound.gain = LEVEL * cfg.volume / 100.0; });
+				game.sound_do([&] { game.snd_gain(LEVEL * cfg.volume / 100.0); });
 			} });
 		p.items.push_back({ tr::S_MUSIC, tr::S_MUSIC_HELP,
 			[&] { return tr::fill(tr::N_PERCENT, { { "n", std::to_string(cfg.music) } }); },
 			[&](int d) {
 				cfg.music = std::clamp(cfg.music + 10 * d, 0, 100); cfg_dirty = true;
-				game.sound_do([&] { game.sound.set_volumes(cfg.music / 100.0f, cfg.effects / 100.0f); });
+				game.sound_do([&] { game.snd_volumes(cfg.music / 100.0f, cfg.effects / 100.0f); });
 			} });
 		p.items.push_back({ tr::S_EFFECTS, tr::S_EFFECTS_HELP,
 			[&] { return tr::fill(tr::N_PERCENT, { { "n", std::to_string(cfg.effects) } }); },
 			[&](int d) {
 				cfg.effects = std::clamp(cfg.effects + 10 * d, 0, 100); cfg_dirty = true;
-				game.sound_do([&] { game.sound.set_volumes(cfg.music / 100.0f, cfg.effects / 100.0f); });
+				game.sound_do([&] { game.snd_volumes(cfg.music / 100.0f, cfg.effects / 100.0f); });
 			} });
 		p.items.push_back(back_item());
 		return p;
@@ -6419,6 +6494,7 @@ int main(int argc, char **argv)
 				order_mark = mark;
 			}
 			game.hold_roster();   // the hidden fighters, put in as soon as the boot has unpacked the program
+			game.settle_recompiler(game_frame);   // and the native code itself, for a program whose boot is not declared
 			// Survival and Random: written the moment a game is running, put back when it is over (fv2_modes.h).
 			// Not in an online match -- they write a byte of the running game, and both sides play the same game.
 			fv2_modes.step(board, online.phase() == Online::Phase::off);

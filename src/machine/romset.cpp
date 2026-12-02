@@ -1,4 +1,5 @@
 #include "romset.h"
+#include "par.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -200,6 +201,9 @@ std::string parent_zip(const std::string &path, const m3::Profile &profile)
 	return std::filesystem::is_regular_file(p, ec) && !std::filesystem::equivalent(p, path, ec) ? p.string() : std::string();
 }
 
+// laid out at the end of this file, where both loaders have been read
+result finish(std::vector<uint8_t> region[], const m3::Profile &profile);
+
 } // namespace
 
 // The zip names this build knows, for the chooser that asks the player for a ROM: one per program, the clones'
@@ -208,6 +212,14 @@ std::vector<std::string> known_zip_names()
 {
 	std::vector<std::string> names;
 	for (const m3::Profile *const *p = m3::PROFILES; *p; p++) names.push_back(std::string((*p)->set) + ".zip");
+	return names;
+}
+
+std::vector<std::string> known_set_names()
+{
+	std::vector<std::string> names = known_zip_names();
+	// the name Yakuza Kiwami 2 keeps Fighting Vipers 2 under, which is the name the package is extracted as
+	names.push_back("fv2.par");
 	return names;
 }
 
@@ -264,7 +276,65 @@ result load(const std::string &path, const m3::Profile &profile)
 		place(region[ro.region], ro, d);
 	}
 	if (bad) return res;
+	return finish(region, profile);
+}
 
+const m3::Profile *set_in_par(const std::string &path)
+{
+	std::string why;
+	const std::string set = par::set_in(path, why);
+	if (set.empty()) return nullptr;
+	const m3::Profile *p = m3::find_profile(set.c_str());
+	return p && p->yakuza_par ? p : nullptr;
+}
+
+result load_par(const std::string &path, const m3::Profile &profile)
+{
+	result res;
+	if (!profile.yakuza_par) {
+		res.error = std::string("There is no Yakuza package of ") + profile.title + ".";
+		return res;
+	}
+	par::Fv2Set set;
+	std::string why;
+	if (!par::load_fv2(path, set, why)) { res.error = "Couldn't read " + path + ": " + why; return res; }
+	if (set.set != profile.set) {
+		res.error = "This archive holds " + set.set + ", not " + std::string(profile.set) + ".";
+		return res;
+	}
+	if (set.crom.size() != profile.board.region[CROM] || set.banked.size() != profile.board.region[BANKED] ||
+	    set.vrom.size() != profile.board.region[VROM]) {
+		res.error = "This archive's regions are not the size " + std::string(profile.title) + "'s are.";
+		return res;
+	}
+
+	std::vector<uint8_t> region[N_REGIONS];
+	for (int r = 0; r < N_REGIONS; r++) region[r].assign(profile.board.region[r], 0);
+	region[CROM] = std::move(set.crom);
+	region[BANKED] = std::move(set.banked);
+	region[VROM] = std::move(set.vrom);
+
+	// The sound board's ROMs are not in the package at all, and NOTHING IS BORROWED FROM A MAME SET TO FILL
+	// THEM. The two ways of playing this game stand apart: a MAME set brings the arcade's own board, and the
+	// Yakuza package brings the bank CRI made for it (yakuza/src/sound/fv2_cri.h) -- which holds the same
+	// music and the same effects, recorded. Mixing the two would mean playing half of one release's sound on
+	// the other's, and it is not offered. An earlier version of this file did read a zip beside the archive
+	// for those two ROMs; that is gone, deliberately.
+	res.sound_roms = false;
+
+	result out = finish(region, profile);
+	out.sound_roms = res.sound_roms;
+	return out;
+}
+
+namespace {
+
+// The regions laid out as the board holds them: the same tail for a set read from a zip and one read from the
+// Yakuza package's archive, which fills three of the five regions its own way and leaves the sound board's two
+// empty.
+result finish(std::vector<uint8_t> region[], const m3::Profile &profile)
+{
+	result res;
 	res.set = profile.set;
 	res.title = profile.title;
 	res.stepping = profile.board.stepping;
@@ -304,5 +374,7 @@ result load(const std::string &path, const m3::Profile &profile)
 	res.ok = true;
 	return res;
 }
+
+} // namespace
 
 } // namespace romset

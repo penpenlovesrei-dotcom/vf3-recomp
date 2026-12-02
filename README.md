@@ -423,9 +423,15 @@ the reference's.
 
 The whole story, with how the AI-assisted work was organised and checked: [docs/HOW-IT-WAS-MADE.md](docs/HOW-IT-WAS-MADE.md).
 
-On the `fv2` branch, the same binary also runs **Fighting Vipers 2** (Model 3 Step 2.0), from your own `fvipers2`
+On this branch, the same binary also runs **Fighting Vipers 2** (Model 3 Step 2.0), from your own `fvipers2`
 set: every difference between the two boards, and what has and hasn't been checked, is in
-[docs/step2-fvipers2.md](docs/step2-fvipers2.md).
+[docs/step2-fvipers2.md](docs/step2-fvipers2.md). It also reads that game out of the archive *Yakuza Kiwami 2*
+carries it in (`fv2.par`, put in your ROM folder or chosen at the first start). That archive is the game's first
+release, and it has no sound ROMs in it at all: it carries the sound as CRI's own bank instead, which the port
+reads and plays in the sound board's place -- the music, the effects and the voices, with the game's own
+commands looked up in the bank rather than matched by ear. The two ways of playing it stand apart, and nothing
+is borrowed between them: from your `fvipers2` set alone, or from the package alone --
+[yakuza/README.md](yakuza/README.md).
 
 ## Credits
 
