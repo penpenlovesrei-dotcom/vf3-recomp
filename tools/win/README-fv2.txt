@@ -49,6 +49,37 @@ operator's own coin setting back; your own setting is kept in settings.ini while
 stands in for it.
 
 
+The other way in: the copy Yakuza Kiwami 2 carries
+--------------------------------------------------
+
+SEGA put Fighting Vipers 2 inside Yakuza Kiwami 2, as one archive named fv2.par with its sound
+beside it. This program plays that archive too, and you do not need an arcade dump for it:
+
+  roms\fv2.par             the game
+  roms\sound\fv2.acb       its sound bank
+  roms\sound\fv2.awb       and its waveforms
+
+Put those there and start the program, or pass the archive: FightingVipers2.exe D:\fv2.par
+With fvipers2.zip in the folder as well it starts the zip, and the archive is listed beside it
+in Game > Version.
+
+NOTHING IS SHARED BETWEEN THE TWO WAYS. The zip plays through the arcade's own sound board, the
+archive through the bank SEGA recorded for it, and neither reads a byte of the other's files.
+
+AND THE ARCHIVE IS THE GAME'S FIRST RELEASE, not Revision A -- the same arenas and the same
+textures, a different program. Everything this port adds to Revision A was found by measuring
+Revision A's program, address by address, so none of it is offered from the archive:
+
+  no free play (the archive's coin setting is the operator's, so you coin it up as a cabinet)
+  no mode rows -- no Arcade, Versus, Random, Survival, Training or online from the menu
+  no hidden fighters, no Kuhn's extra colours, no Honey's fourth costume
+  no portraits and no name plates
+
+That is on purpose. Those are writes to fixed addresses, and the same addresses in another
+release's program are another program's: guessing them would break the game rather than add to
+it. The archive plays the game itself, with its picture, its speed and its sound.
+
+
 The modes
 ---------
 
