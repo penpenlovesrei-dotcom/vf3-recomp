@@ -209,6 +209,30 @@ not read any further, and noted as it is rather than guessed at.
 game arranges its records this way — these are that driver's tables, and the guard remains the right answer
 for a third game.
 
+### And a corroboration from outside the board: Yakuza's own bank names the same triple
+
+Measured the 2026-12-01, and it is worth recording here because it comes from somewhere the board cannot
+reach. *Yakuza Kiwami 2* ships this game's sound as a CRI bank (`sound/fv2.acb`, `yakuza/README.md`), 595 cues,
+each with a `CueId`. **Every one of those ids reads 0xA0_<bank>_<index>** — the cue named `07_Beginning` is
+0xA01007, which is the `A0 10 07` the attract loop sends on channel 0; `SEGAlogo_22` is 0xA03000, which is its
+`A0 30 00`. All 595 are distinct and they fall over banks `0x10` to `0x30`, inside the range the driver
+accepts.
+
+So whoever made that package kept the arcade's command as the name of the sound. Three things follow. The
+protocol read out of the 68000 here is confirmed by a party that read the same driver and had no reason to
+agree with this document. The channel is confirmed as carrying no part of the sound's identity: the bank and
+the index name it, and the channel only told the driver which of its own objects to play it on. And the port
+can play that package without any table of its own — `yakuza/src/sound/fv2_cri.cpp` looks the command up as
+the cue id it is, which is why playing from the Yakuza data needs no arcade ROM, at runtime or to derive
+anything.
+
+A capture replayed through that class resolves every command the game sends with none left over -- the
+attract loop, and then a whole fight: 884 commands, 81 distinct, over eleven banks (docs/step2-fvipers2.md
+§20). The only bytes that answer to nothing are six `A1 0B 02` and one `A0 03 60`, whose banks the lookup
+above refuses, so they ask the board for nothing either. That is a second confirmation of the bound read
+here: the range the driver accepts is the range the package has cues for.
+
+
 
 ## 3 ter. The `FF` does not stop the sound: it restarts the board
 

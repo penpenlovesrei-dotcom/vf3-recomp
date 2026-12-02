@@ -28,6 +28,11 @@ public:
 	~SoundBoard();
 	// rom and samples: 16-bit words in host order
 	void attach(const std::vector<uint8_t> *rom, const std::vector<uint8_t> *samples);
+	// Whether it has them. A set can come without the sound board's ROMs -- Yakuza Kiwami 2's package of
+	// Fighting Vipers 2 holds not one byte of that board (yakuza/README.md) -- and then there is nothing to
+	// start and nothing to run: reset() leaves the 68000's vectors at zero and never starts it, run() gives
+	// back the frame's silence. A caller attaches or does not and drives the board the same way either way.
+	bool attached() const { return rom && samples; }
 	void reset();
 	void midi_in(uint8_t byte);
 	// Runs for `seconds`; the stereo samples made are added to out (16-bit, interleaved)

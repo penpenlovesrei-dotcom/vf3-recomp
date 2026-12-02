@@ -169,6 +169,10 @@ public:
 	std::vector<uint8_t> banked;     // banked CROM, 128 MB, host-order words
 	std::vector<uint8_t> vrom;       // 64 MB
 	std::vector<uint8_t> sound_rom, samples;   // the sound board's: 68000 program, samples (16-bit words, host order)
+	// Whether those two were there to read. The Yakuza package has neither (that version plays recorded streams
+	// instead), so a set read from fv2.par with no MAME set beside it leaves both at zeros, and the host leaves
+	// the sound board alone rather than running a 68000 on nothing.
+	bool sound_roms = true;
 	std::vector<uint8_t> backup;     // 128 KB backup RAM, host-order words
 
 	// The test menu's COIN ASSIGNMENTS > COIN/CREDIT SETTING, in backup RAM (found by setting each in the test menu,

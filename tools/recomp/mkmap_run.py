@@ -38,7 +38,7 @@ seeds = sorted(seeds)
 if not seeds:
     sys.exit('no addresses in those coverage runs')
 
-title = {'fv2': 'Fighting Vipers 2'}.get(name, name)
+title = {'fv2': 'Fighting Vipers 2 (Revision A)', 'fv2o': 'Fighting Vipers 2 (the first release)'}.get(name, name)
 with open(out_path, 'w') as out:
     out.write("// The recompiler's address map for %s: the words its program is entered at other than by\n" % title)
     out.write('// falling through from the word before -- call targets, the targets of indirect jumps and returns,\n')
