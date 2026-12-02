@@ -50,6 +50,11 @@ that lives in the `.acb`'s own archive is a sound, laid over the others in a voi
 twelve cues named `<sound>_off` carry no waveform at all: they stop a looping ambience, and which one is read
 off the name -- the one inference here that the tables do not make.
 
+Checked over a real fight rather than the attract loop alone, the 2026-12-02: 884 commands, 81 distinct,
+eleven banks, **no command without a cue**. Seven bytes answer to nothing, and they are the two whose bank
+`0x6025F2` refuses before any lookup -- six `A1 0B 02` and one `A0 03 60` -- so the board would do nothing
+with them either.
+
 With no package sound and no MAME set, `romset::result::sound_roms` is false, the host attaches no sound board,
 says so once on stderr, and the game plays silent. Running a 68000 on 512 KB of zeros is the thing to avoid
 there, not the silence.

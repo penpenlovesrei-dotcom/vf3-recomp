@@ -11,7 +11,8 @@ namespace fv2cri {
 namespace {
 
 constexpr uint32_t COMMAND = 0xA00000;   // the top byte every CueId in this bank carries
-constexpr uint8_t BANK_CONTROL = 0x00;   // not a bank: the driver's control word (A0 00 02 stops the music)
+constexpr uint8_t BANK_CONTROL = 0x00;   // not a bank: the driver's control word (A0 00 01/02/03 clear the tracks)
+constexpr uint8_t BANK_FIRST = 0x10, BANK_LAST = 0x60;   // the range 0x6025F2 accepts, and it rejects the rest
 
 // How many data bytes a MIDI status takes, so that a byte this class does not act on still moves the
 // reader along by the right amount instead of shifting everything after it.
@@ -102,9 +103,23 @@ void Sound::midi_in(uint8_t byte)
 	const uint8_t bank = arg_[0], index = arg_[1];
 
 	if (bank == BANK_CONTROL) {
+		// A0 00 01, 02 and 03 are all three control words, and all three clear the sequencer's tracks at
+		// 0x300-0x370 (docs/fv2-sound-program.md §3 bis, the word compare cmpi.w #$A000). Here the music
+		// is a recorded stream rather than a sequence, so clearing the tracks is stopping it.
 		stop_music();
 		std::lock_guard<std::mutex> lk(m_);
 		counts_.stops++;
+		return;
+	}
+
+	// A BANK THE ARCADE'S OWN DRIVER REFUSES, and so this does. 0x6025F2 offsets the bank by 0x10 and
+	// rejects anything below 0x10 or at 0x60 and above, before it looks at its tables at all -- so a byte
+	// in that range asks the board for nothing, and a cue missing for it is not a gap in the package. The
+	// game does send a few: measured over a fight played from the package the 2026-12-02, six A1 0B 02 and
+	// one A0 03 60 out of 884 commands, and nothing else outside the range.
+	if (bank < BANK_FIRST || bank >= BANK_LAST) {
+		std::lock_guard<std::mutex> lk(m_);
+		counts_.rejected++;
 		return;
 	}
 

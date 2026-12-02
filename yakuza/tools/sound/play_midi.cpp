@@ -72,19 +72,29 @@ int main(int argc, char **argv)
 	       double(frames) / FRAME_HZ);
 
 	std::vector<int16_t> pcm;
+	int music_was = 0;
 	for (uint64_t fr = 0; fr < frames; fr++) {
 		for (auto it = bytes.lower_bound(fr); it != bytes.upper_bound(fr); ++it) sound.midi_in(it->second);
 		sound.run(1.0 / FRAME_HZ, pcm);
 		// A piece of music is decoded on a thread of its own, and this tool runs far faster than the
 		// board does: where the game has whole real seconds between its frames, here there are none, so
-		// a frame that carried a command waits for the decode to land. The port does not wait -- it
-		// simply starts the piece a moment later, which is a moment of the game's own time.
-		if (bytes.count(fr)) std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+		// a frame that ASKED FOR A PIECE OF MUSIC waits for the decode to land. The port does not wait --
+		// it simply starts the piece a moment later, which is a moment of the game's own time.
+		//
+		// Only music waits. An effect is decoded where it is asked for, with no thread to wait for, and a
+		// fight asks for hundreds of them: waiting on each turned a run of a few seconds into a quarter of
+		// an hour, and waited for nothing.
+		const int music_now = sound.counts().music_started;
+		if (music_now != music_was) {
+			music_was = music_now;
+			std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+		}
 	}
 
 	const fv2cri::Sound::Counts c = sound.counts();
-	printf("music asked for %d time(s), %d stop(s), %d command(s) with no cue of their own\n",
-	       c.music_started, c.stops, c.unknown_commands);
+	printf("music asked for %d time(s), %d stop(s), %d out of the driver's own range, "
+	       "%d command(s) with no cue of their own\n",
+	       c.music_started, c.stops, c.rejected, c.unknown_commands);
 	for (const std::string &s : sound.unknown_report()) printf("    not named yet: %s\n", s.c_str());
 
 	int peak = 0;

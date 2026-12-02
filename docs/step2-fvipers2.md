@@ -596,6 +596,70 @@ RAM to be recompiled, so it is interpreted, and 960 frames at 57.5 Hz is 16.7 s 
 Checked after the change: Virtua Fighter 3 still identical on all five counts, and Fighting Vipers 2 still
 identical to the reference over the whole fight script's 4201 frames.
 
+## 20. The first release, run at last, out of Yakuza Kiwami 2
+
+Section 19 said `fvipers2o` had never been run and there was no dump of it to try. There was one: the archive
+*Yakuza Kiwami 2* carries this game in holds that very program, and `yakuza/README.md` is how it is read. So
+this section is what running it gave, the 2026-12-01 and the 2026-12-02.
+
+### It closed before the first frame, and no headless run could have caught it
+
+`vf3.exe` on the package exited 139 with nothing on stderr. `SoundBoard::reset()` reads eight words out of the
+68000's ROM to seed its RAM, and the package has no sound ROM: a null dereference on the first reset. No
+headless run could reach it -- `vf3run` builds no sound board at all -- which is why the port had been called
+working from the package the day before. `attached()` now guards `reset()`, `run()` and `Bus::peek`, and a
+board with nothing attached hands back silence of the right length instead of dying.
+
+### It ran at half speed, and the archive had nothing to do with it
+
+The same cause as section 19 and a different place: the profile. `m3::FV2O_REV` carried no recompiler map, so
+`vf3run --rec` reported some **690 million cycles run "without code"**. A 20000-frame coverage run of the
+attract loop, played from the package, gave `src/rec/fv2o_map.cpp`: **7141 entry points**, and the profile
+carries it.
+
+| Fighting Vipers 2, first release, headless | Before | After |
+| --- | --- | --- |
+| cycles the interpreter ran without a map | 690 million | **0** |
+| frames a second | 38 | **71** |
+
+### And the sound is the package's own, with no arcade ROM anywhere near it
+
+The archive has neither of the sound board's two ROMs, and **nothing is borrowed to fill them**: the two ways
+of playing this game stand apart, `fvipers2.zip` alone or the package alone. An earlier state of `romset.cpp`
+read a MAME zip beside the archive for those two; that is gone.
+
+What the package has instead is CRI's bank -- `fv2.acb`, 595 cues with an AFS2 archive of its own holding the
+340 effects and voices, and `fv2.awb`, 20 HCA streams of music. And the thing that makes it playable rather
+than a guessing game is that **every cue's `CueId` is the command the game sends**: `0xA0_<bank>_<index>`, the
+triple of section 3 bis, on all 595 of them. The trigger table ships inside the package.
+
+The chain had to be followed properly to get there. Cue -> `Synth[ReferenceIndex]` looks right and is wrong
+for **190 of the 595**: the cues are ReferenceType 3, so the index is a Sequence's, and the waveform is
+`Synth[Sequence.TrackIndex[0]]`. `CueTable.Length` against the waveform's own duration is what caught it --
+548 of 555 agreeing through the track chain, against far fewer through the shortcut -- and `A0 30 00`, the
+SEGA logo, resolving at last.
+
+### What a real fight asks for, and the seven bytes that answer themselves
+
+The attract loop only asks for four banks. Getting a fight out of this release took coins rather than free
+play: `VF3_FREE_PLAY` has no address for this program, so `tools/scripts/fv2-versus.txt` prints "couldn't set
+FREE PLAY" and never leaves the attract. `tools/scripts/fv2-long.txt` coins its way in instead.
+
+Played from the package and replayed through `fv2cri::Sound` by `yakuza/tools/sound/play_midi`, the
+2026-12-02:
+
+    884 commands, 81 distinct, over eleven banks
+    0x14 0x25 0x26 0x28 0x2B 0x2C 0x2D 0x2E 0x30, the control words of 0x00
+    8 pieces of music asked for, 35 stops
+    0 commands with no cue of their own
+
+The seven that resolve to nothing are **two distinct commands whose bank the arcade's own driver refuses**:
+six `A1 0B 02` and one `A0 03 60`. `0x6025F2` rejects a bank below `0x10` or at `0x60` and above before it
+looks at its tables at all (section 3 bis), so those bytes ask the board for nothing either. `fv2_cri.cpp`
+counts them apart from the unknowns for that reason, and the count of unknowns is zero.
+
+Confirmed by ear, the music and the effects both.
+
 ## What is still missing
 
 - **The pictures are still not compared with the reference.** The CPU's state and RAM now are, over 6432 frames

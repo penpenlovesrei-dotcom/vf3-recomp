@@ -21,6 +21,12 @@
 // which is its `A0 30 00`. All 595 of them, all distinct, over banks 0x10 to 0x30. So there is no table
 // to deduce and nothing to match by ear: a command IS a cue id, and this class looks it up.
 //
+// MEASURED OVER A REAL FIGHT, the 2026-12-02 (tools/scripts/fv2-long.txt, replayed by
+// yakuza/tools/sound/play_midi): 884 commands, 81 distinct, over eleven banks, and NOT ONE of them without a
+// cue to answer it. Seven bytes resolve to nothing -- six A1 0B 02 and one A0 03 60 -- and those are the two
+// whose bank the arcade's own driver refuses before it looks at its tables at all, so they ask the board for
+// nothing either; this class refuses them the same way and counts them apart.
+//
 // What a cue turns out to be decides how it is played, and that too comes from the bank rather than from
 // a rule written here: a cue whose waveform is one of the twenty streams in fv2.awb is a piece of music,
 // one piece at a time and looping where its own header says; anything else is a sound, mixed into a voice
@@ -56,7 +62,7 @@ public:
 	double gain = 1.0;
 
 	// For a report after a run: what was asked for, and what had no cue to answer it.
-	struct Counts { int music_started = 0, sounds_started = 0, stops = 0, unknown_commands = 0; };
+	struct Counts { int music_started = 0, sounds_started = 0, stops = 0, unknown_commands = 0, rejected = 0; };
 	Counts counts() const;
 	// The commands no cue in the bank carries, most asked for first ("2B:05 x12"), so that a gap is a
 	// measurement and not a shrug.

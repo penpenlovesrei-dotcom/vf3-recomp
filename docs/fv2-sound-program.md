@@ -226,8 +226,11 @@ can play that package without any table of its own — `yakuza/src/sound/fv2_cri
 the cue id it is, which is why playing from the Yakuza data needs no arcade ROM, at runtime or to derive
 anything.
 
-A capture of the attract loop, replayed through that class, resolves every command it sends with none left
-over.
+A capture replayed through that class resolves every command the game sends with none left over -- the
+attract loop, and then a whole fight: 884 commands, 81 distinct, over eleven banks (docs/step2-fvipers2.md
+§20). The only bytes that answer to nothing are six `A1 0B 02` and one `A0 03 60`, whose banks the lookup
+above refuses, so they ask the board for nothing either. That is a second confirmation of the bound read
+here: the range the driver accepts is the range the package has cues for.
 
 
 
