@@ -45,6 +45,13 @@ silent rather than running a 68000 on 512 KB of zeros.
 
 ## Which release it is, and why that matters
 
+**The same archive is in more than one of SEGA's games.** `fv2.par` and its two sound files are
+carried by *Yakuza Kiwami 2*, *Like a Dragon Gaiden: The Man Who Erased His Name* and *Like a Dragon:
+Pirate Yakuza in Hawaii* -- in the two *Like a Dragon* games at `pre3/image/fv2.par`, with
+`pre3/image/SOUND/fv2.acb` and `fv2.awb`. `par::load_fv2` hashes the three ROM regions and matches
+them against `KNOWN_SETS`, so what is recognised is the DATA and not the game it was taken from, and
+an archive this build does not know is refused with a reason rather than played as something else.
+
 **The archive is the game's FIRST RELEASE, not Revision A** -- MAME's `fvipers2o`. The four program ROMs in it
 are `epr-20596` to `epr-20599`, each one's CRC32 that set's; `epr-20596a` to `epr-20599a` are Revision A's and
 are not here. Its data ROMs *are* Revision A's, byte for byte, which is what the two releases share.

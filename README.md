@@ -425,8 +425,13 @@ The whole story, with how the AI-assisted work was organised and checked: [docs/
 
 On this branch, the same binary also runs **Fighting Vipers 2** (Model 3 Step 2.0), from your own `fvipers2`
 set: every difference between the two boards, and what has and hasn't been checked, is in
-[docs/step2-fvipers2.md](docs/step2-fvipers2.md). It also reads that game out of the archive *Yakuza Kiwami 2*
-carries it in (`fv2.par`, put in your ROM folder or chosen at the first start). That archive is the game's first
+[docs/step2-fvipers2.md](docs/step2-fvipers2.md). It also reads that game out of the archive SEGA's own
+*Yakuza* games carry it in (`fv2.par`, put in your ROM folder or chosen at the first start): *Yakuza
+Kiwami 2*, *Like a Dragon Gaiden: The Man Who Erased His Name* and *Like a Dragon: Pirate Yakuza in
+Hawaii* all hold the copy it reads, the two *Like a Dragon* games at `pre3/image/fv2.par` with
+`pre3/image/SOUND/fv2.acb` and `fv2.awb` beside it. The archive is known by the hashes of its three
+ROM regions and not by the game it came out of, so one this build does not know is refused with a
+reason. That archive is the game's first
 release, and it has no sound ROMs in it at all: it carries the sound as CRI's own bank instead, which the port
 reads and plays in the sound board's place -- the music, the effects and the voices, with the game's own
 commands looked up in the bank rather than matched by ear. The two ways of playing it stand apart, and nothing

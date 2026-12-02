@@ -49,11 +49,24 @@ operator's own coin setting back; your own setting is kept in settings.ini while
 stands in for it.
 
 
-The other way in: the copy Yakuza Kiwami 2 carries
---------------------------------------------------
+The other way in: the copy the Yakuza games carry
+------------------------------------------------
 
-SEGA put Fighting Vipers 2 inside Yakuza Kiwami 2, as one archive named fv2.par with its sound
-beside it. This program plays that archive too, and you do not need an arcade dump for it:
+SEGA put the whole of Fighting Vipers 2 inside its own Yakuza games, as one archive named fv2.par
+with its sound beside it, and this program plays that archive. You do not need an arcade dump for
+it. THREE GAMES ARE KNOWN TO CARRY THE COPY IT READS:
+
+  Yakuza Kiwami 2
+  Like a Dragon Gaiden: The Man Who Erased His Name
+  Like a Dragon: Pirate Yakuza in Hawaii
+
+In the two Like a Dragon games the three files sit under the game's own folder, at
+
+  pre3\image\fv2.par
+  pre3\image\SOUND\fv2.acb
+  pre3\image\SOUND\fv2.awb
+
+Copy them into this program's roms folder, the two sound files into a folder named sound:
 
   roms\fv2.par             the game
   roms\sound\fv2.acb       its sound bank
@@ -62,6 +75,10 @@ beside it. This program plays that archive too, and you do not need an arcade du
 Put those there and start the program, or pass the archive: FightingVipers2.exe D:\fv2.par
 With fvipers2.zip in the folder as well it starts the zip, and the archive is listed beside it
 in Game > Version.
+
+THE ARCHIVE IS KNOWN BY WHAT IS IN IT, not by the game it came out of: its three ROM regions are
+hashed and matched against the set this program knows, so one it does not recognise is refused
+with a reason instead of being played as something it is not.
 
 NOTHING IS SHARED BETWEEN THE TWO WAYS. The zip plays through the arcade's own sound board, the
 archive through the bank SEGA recorded for it, and neither reads a byte of the other's files.
