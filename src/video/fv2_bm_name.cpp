@@ -142,7 +142,7 @@ void bm_name_load(const std::string &assets, BMName &art)
 bool bm_name(const m3::Model3 &board, std::vector<uint32_t> &above, int scale, const BMName &art)
 {
 	if (art.state != 1 || scale < 1) return false;
-	if (board.set != "fvipers2") return false;
+	if (!board.is_fv2()) return false;
 	// The select screen and nowhere else: the same bytes mean something else on another screen.
 	//
 	// THREE STATES, NOT ONE, measured one frame at a time (entry1 at 0x00700000 printed on every change of

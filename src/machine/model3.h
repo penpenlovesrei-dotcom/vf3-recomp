@@ -274,6 +274,20 @@ public:
 	// fight. -1 for any other game.
 	int fv2_task_state() const;
 	bool fv2_in_attract() const { return fv2_task_state() <= 0; }   // true: no game running (and for any other game)
+	// EITHER RELEASE of Fighting Vipers 2: Revision A, and the first release the Yakuza package carries. Every
+	// reader and writer below asks this and not the set's name, because what they reach into is work RAM and
+	// the two releases lay that out identically (model3.cpp says what was measured).
+	bool is_fv2() const { return set == "fvipers2" || set == "fvipers2o"; }
+	// AND THE ADDRESSES THAT ARE NOT. These are in the program itself, which the two releases do not share:
+	// the first release's is 0x328 shorter in the stretch that holds all of them. nullptr for any other game.
+	struct Fv2Sites
+	{
+		uint32_t roster[3];        // unlock_roster's gate and its two bounds
+		uint32_t honey[2];         // honey_costume's armour test and win counter
+		uint32_t model_entry[2];   // fv2_redo_fighter_model's two entry points
+		uint32_t fighter_ptr[2];   // the two fighter records' pointers (fv2_fighter)
+	};
+	const Fv2Sites *fv2_sites() const;
 	// Honey's other costume, the one Sega gated behind thirty straight wins: two instructions in her own
 	// cloth handler, turned always-true, in the same shape as the roster patch -- read before every write, and
 	// the caller keeps calling. It goes both ways, the costume being chosen per match. 1 if it wrote just now,

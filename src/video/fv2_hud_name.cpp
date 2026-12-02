@@ -160,7 +160,7 @@ void fv2_hud_name_load(const std::string &assets, const std::string &pack, Fv2Hu
 bool fv2_hud_name(const m3::Model3 &board, std::vector<uint32_t> &above, int kuhn_cycle, const Fv2HudNames &art)
 {
 	if (art.state != 1) return false;
-	if (board.set != "fvipers2") return false;
+	if (!board.is_fv2()) return false;
 	if (board.fv2_task_state() != 42) return false;   // the fight (and with it the loading logo and the title card)
 	if (above.size() < size_t(W) * H) return false;
 	if (board.ram.size() <= RECORD[1] + COLOUR) return false;

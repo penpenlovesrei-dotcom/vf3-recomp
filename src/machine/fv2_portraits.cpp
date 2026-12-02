@@ -275,12 +275,17 @@ const char *portrait_name(int slot)
 	return slot >= 0 && slot < SLOTS ? NAMES[slot] : "?";
 }
 
+// Either release of Fighting Vipers 2 (m3::is_fv2, for a set's name rather than a profile)
+static bool is_fv2(const std::string &set) { return set == "fvipers2" || set == "fvipers2o"; }
+
 int replace_portraits(const std::string &set, std::vector<uint8_t> &vrom, const std::string &folder, std::string &log)
 {
-	// The offsets were measured on the Japan Revision A set. The other Fighting Vipers 2 set is a different
-	// build and nothing says its VROM is laid out the same, so it is left alone rather than written to at an
-	// address that means nothing there -- the same rule Model3::unlock_roster keeps.
-	if (set != "fvipers2") return NOT_THIS_GAME;
+	// EITHER RELEASE. The offsets are the VROM's, and the two releases' VROMs are the same data: of the 37 ROMs
+	// in their MAME sets, 33 are one name and one CRC32 on both, and the four that differ are the program
+	// EPROMs (profile.cpp). The Yakuza package carries those same texture ROMs, its region hashing to what
+	// par.h has measured. And the fingerprint below is read before anything is written in any case, so a VROM
+	// that is not these sheets is still left alone.
+	if (!is_fv2(set)) return NOT_THIS_GAME;
 	std::error_code ec;
 	const std::filesystem::path dir(folder);
 	if (folder.empty() || !std::filesystem::is_directory(dir, ec)) return NO_FOLDER;
@@ -333,7 +338,7 @@ int replace_portraits_and_report(const std::string &set, std::vector<uint8_t> &v
 // Nothing else in the VROM is touched by any of this, so nothing else has to be kept.
 std::vector<uint8_t> save_portrait_sheets(const std::string &set, const std::vector<uint8_t> &vrom)
 {
-	if (set != "fvipers2" || vrom.size() < size_t(SHEET_DARK) + PYRAMID_BYTES) return {};
+	if (!is_fv2(set) || vrom.size() < size_t(SHEET_DARK) + PYRAMID_BYTES) return {};
 	std::vector<uint8_t> out(size_t(PYRAMID_BYTES) * 2);
 	std::copy_n(vrom.begin() + SHEET_LIGHT, PYRAMID_BYTES, out.begin());
 	std::copy_n(vrom.begin() + SHEET_DARK, PYRAMID_BYTES, out.begin() + PYRAMID_BYTES);
@@ -342,7 +347,7 @@ std::vector<uint8_t> save_portrait_sheets(const std::string &set, const std::vec
 
 bool restore_portrait_sheets(const std::string &set, std::vector<uint8_t> &vrom, const std::vector<uint8_t> &saved)
 {
-	if (set != "fvipers2" || saved.size() != size_t(PYRAMID_BYTES) * 2) return false;
+	if (!is_fv2(set) || saved.size() != size_t(PYRAMID_BYTES) * 2) return false;
 	if (vrom.size() < size_t(SHEET_DARK) + PYRAMID_BYTES) return false;
 	std::copy_n(saved.begin(), PYRAMID_BYTES, vrom.begin() + SHEET_LIGHT);
 	std::copy_n(saved.begin() + PYRAMID_BYTES, PYRAMID_BYTES, vrom.begin() + SHEET_DARK);

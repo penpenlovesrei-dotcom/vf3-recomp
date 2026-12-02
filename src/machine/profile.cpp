@@ -335,8 +335,11 @@ const Profile FV2_REV_A = {
 	0,
 };
 
-// The other set. Its program ROMs differ, so every address of its program is another program's: nothing of it was
-// measured, and nothing is claimed. It loads and runs; the extras this port adds to Revision A are not offered.
+// The other set, and THE SAME GAME: what this port adds to Revision A is offered here too, every address it needs
+// having been measured on this program rather than borrowed from the other (src/machine/model3.cpp, the sites
+// table). Its work RAM is laid out identically -- the modes, the match, the select, the fighters' records, and
+// the backup RAM to the byte -- so the fields below are Revision A's because they were measured to be, and the
+// program's own addresses, which DO move, are not here.
 //
 // This is the release Yakuza Kiwami 2 carries, and its archive is a dump of it: the four program ROMs there are
 // epr-20596 to epr-20599, each one's CRC32 this table's, with the data ROMs the two releases share
@@ -347,11 +350,16 @@ const Profile FV2O_REV = {
 	FV2O_ROMS, sizeof FV2O_ROMS / sizeof FV2O_ROMS[0],
 	{ 0x20, 0x29260E96, true, { 0x800000, 0x4000000, 0x4000000, 0x80000, 0x1000000 } },
 	0, 0,
-	{ 0, 0, 0, 0, 0, 0, 0 },
-	{ 0, 0, 0 },
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+	{ 0, 0, 0, 0, 0, 0, 0 },           // FREE PLAY: never looked for on either release
+	{ 0x17, 0, 0 },                    // the coin setting, and the backup RAM it is in came out identical
+	{ 0x1E000, 0, 0, 0, 0, 0, 0, 0, 0, 0 },   // GAME ASSIGNMENTS: the same block, in the same identical backup RAM
+	// The boot: 960 frames, measured and not copied -- the two programs walk the same twelve bytes of state
+	// through the same fifteen transitions at the same frames, so the boot is over at the same one. The test
+	// menu's byte is NOT here: that address holds something else in this program, and nothing in the menu
+	// depends on it (model3.cpp).
+	960, 0,
+	0, 0x00700003, 0x00581454, 0x00581455, 0x0058145A,
 	0, 0,
-	0, 0, 0, 0, 0, 0, 0,
 	{ 0, 0, 0, 0 },
 	// Its own map, made the 2026-12-01 the way Revision A's was -- tools/recomp/mkmap_run.py over a coverage run
 	// of this port's interpreter, played from Yakuza Kiwami 2's archive (20000 frames of the attract loop, the

@@ -142,5 +142,8 @@ extern const Profile VF3_REV_D, VF3_TB, FV2_REV_A, FV2O_REV, SRALLY2;
 extern const DuralPatch REV_D_DURAL, TB_DURAL;
 extern const Profile *const PROFILES[];   // every program known, Revision D first; nullptr after the last
 const Profile *find_profile(const char *set);   // by MAME's set name ("vf3", "vf3tb"); nullptr if none
+// Either release of Fighting Vipers 2: Revision A, and the first release the Yakuza package carries. What this
+// port adds to that game is offered on both (src/machine/model3.cpp says what was measured to open it).
+inline bool is_fv2(const Profile *p) { return p == &FV2_REV_A || p == &FV2O_REV; }
 
 } // namespace m3

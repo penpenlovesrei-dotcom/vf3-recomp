@@ -287,6 +287,37 @@ int main(int argc, char **argv)
 		// (src/host/main.cpp, hold_roster). A write leaves one word of RAM disagreeing with what the native code
 		// was made from, which turns the whole recompiler off, so with --rec it is built again -- the same answer
 		// as the host's, for the same reason.
+		// VF3_FV2_SITES=<frame>: the sites Model3::fv2_sites names, CHECKED ON THE PROGRAM THAT IS RUNNING, at
+		// that frame. This is the measurement that says a release's addresses are its own: each lever is pulled
+		// and put straight back, and a lever answers 1 only when every word it was about to write held the
+		// instruction Sega wrote there -- so a 1 from both archives, with 0x328 between the two sets of
+		// addresses, is the two programs answering for themselves. The fighter records' pointers are read too,
+		// which outside a fight says only whether the table is where it is thought to be.
+		if (static const char *fs = getenv("VF3_FV2_SITES"); fs && long(f) == atol(fs)) {
+			const m3::Model3::Fv2Sites *si = board.fv2_sites();
+			if (!si) printf("fv2 sites: not a Fighting Vipers 2 program\n");
+			else {
+				printf("fv2 sites (%s), frame %ld\n", board.set.c_str(), long(f));
+				// ONE AT A TIME AND IN THIS ORDER. Two calls in one printf are evaluated in whichever order the
+				// compiler likes, which pulled the lever after reading it back and left it pulled.
+				const int roster_in = board.unlock_roster(true), roster_out = board.unlock_roster(false);
+				const int honey_in = board.honey_costume(true), honey_out = board.honey_costume(false);
+				printf("  roster  %08X %08X %08X  the patch in: %d, out: %d\n", si->roster[0],
+				       si->roster[1], si->roster[2], roster_in, roster_out);
+				printf("  honey   %08X %08X           the patch in: %d, out: %d\n", si->honey[0],
+				       si->honey[1], honey_in, honey_out);
+				for (int pl = 0; pl < 2; pl++) board.fv2_redo_fighter_model(pl);
+				printf("  models  %08X %08X           asked for, both players\n", si->model_entry[0],
+				       si->model_entry[1]);
+				printf("  fighter %08X %08X           the blocks %08X %08X, life %d of %d and %d of %d\n",
+				       si->fighter_ptr[0], si->fighter_ptr[1], board.fv2_fighter(1), board.fv2_fighter(2),
+				       board.fv2_life(1), board.fv2_life_max(1), board.fv2_life(2), board.fv2_life_max(2));
+				printf("  the coin setting %d, free play %s; the mode %d, sub %d, the task %08X\n",
+				       board.coin_setting(), board.free_play() ? "on" : "off", board.fv2_mode(),
+				       board.fv2_submode(), unsigned(board.fv2_task_state()));
+			}
+			fflush(stdout);
+		}
 		if (static const bool roster = getenv("VF3_FULL_ROSTER") != nullptr; roster && board.unlock_roster(true) > 0) {
 			if (!quiet) printf("frame %llu: the hidden fighters' patch went in\n", (unsigned long long)f);
 			if (rec && rebuilt_after_boot) {

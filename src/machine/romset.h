@@ -36,7 +36,8 @@ struct result
 	std::vector<uint32_t> program;
 
 	bool is_vf3() const { return set == "vf3"; }
-	bool is_fvipers2() const { return set == "fvipers2"; }
+	// Either release of Fighting Vipers 2: Revision A, and the first release the Yakuza package carries
+	bool is_fvipers2() const { return set == "fvipers2" || set == "fvipers2o"; }
 };
 
 // The sets this build knows, as the file names they are usually kept under ("vf3.zip", ...), the one this

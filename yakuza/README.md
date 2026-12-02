@@ -53,11 +53,16 @@ That is what `tools/machine/test_fv2_par.cpp` in the port shows, on the player's
 banked CROM and the 64 MB of textures identical to `fvipers2.zip`'s, the 8 MB of program ROMs not, and every
 program ROM named by its own CRC32.
 
-It matters because almost every address this port measured for Fighting Vipers 2 -- the console way, the
-portraits, the online fields -- was measured on Revision A, and the first release gets none of them. The one
-thing measured on the first release itself is its recompiler map, `src/rec/fv2o_map.cpp` in the port, which
-`m3::FV2O_REV` carries; without it the interpreter ran the game with no map at all, at about half the speed.
-The rest of that profile claims nothing, so the package plays the game plain.
+It mattered because almost every address this port measured for Fighting Vipers 2 -- the console way, the
+portraits, the online fields -- was measured on Revision A, and an address of one program means nothing in
+another. **The first release has since been measured for itself**, and it now gets all of it: the port's
+profile for it carries its own recompiler map (`src/rec/fv2o_map.cpp`, without which the interpreter ran the
+game with no map at all, at about half the speed), its own boot length, and the backup RAM's offsets, which it
+can carry because the two releases' backup RAM came out identical to the byte. What differs is the program
+itself: Revision A has 0x328 bytes more in the stretch this port patches, so the hidden fighters' three
+instructions, Honey's two, the select's two model entries and the fighters' pointer table all sit 0x328 lower,
+and `m3::Model3::fv2_sites` in the port carries both sets of addresses with the measurement written beside
+them. Nothing is borrowed in either direction.
 
 ## What is here
 

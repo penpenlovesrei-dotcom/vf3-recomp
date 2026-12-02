@@ -1691,14 +1691,57 @@ void Model3::show_free_play_text()
 //   0005F4B8   cmpwi cr1,r0,14     and at 0005FA28, ble, else the cursor goes back to 0
 //
 // Both carry 14, both become 13, and the row is then 0 to 13: the game's ten, Del Sol, Kuhn and B.M.
+// ---- THE TWO RELEASES, AND THE ONLY THING THAT DIFFERS BETWEEN THEM ----
+//
+// Everything else in this file reaches into work RAM above the program -- the modes, the match, the select
+// screen, the fighters' records, the operator's settings -- and the two releases lay that out IDENTICALLY.
+// MEASURED, the 2026-12-02, and not assumed: twelve bytes of that state (MODE_MAIN, MODE_SUB, the two
+// requests, the scene index, the task register, PLAYERS, the round, the Survival and Random flags and the two
+// operator settings beside them) logged on every one of 3500 frames played from each archive, through the boot
+// and the whole attract loop. Fifteen transitions, THE SAME VALUES AT THE SAME FRAMES on both -- 223, 224,
+// 225, 997, 998, 999, 1001, 1192, 1193, 1194, 1385, 1386, 1590, 1793 -- on two programs that compile to 69716
+// and 66247 instructions. The backup RAM came out identical to the byte, all 131072 of them, the coin setting
+// among them, which is why the profile can carry Revision A's offsets for it.
+//
+// WHAT MOVES IS THE PROGRAM. Revision A has 0x328 bytes more in the stretch from 0x54000 to 0x108000, so
+// everything this port patches or reads in there sits 0x328 LOWER in the first release. Each site below was
+// found by searching that program's image for the instructions around Revision A's -- a window of nine to
+// thirty-three instructions, and taken only where there was ONE occurrence -- and every one came back at
+// exactly -0x328, the data offsets inside the matched code included (lwz 0x511C -> 0x4DF4, addi 0x7C78 ->
+// 0x7950). Above 0x108000 the two agree address for address: the operator settings at 0x120550, the select's
+// cursors at 0x279668, the arenas' table at 0x4836FF were compared byte for byte and are the same, so none of
+// that is here.
+namespace {
+constexpr Model3::Fv2Sites FV2_SITES_REV_A = {
+	{ 0x0005F3BC, 0x0005F444, 0x0005F4B8 },
+	{ 0x00057A24, 0x00057A30 },
+	{ 0x0005756C, 0x000575A0 },
+	{ 0x0007511C, 0x00075120 },
+};
+constexpr Model3::Fv2Sites FV2_SITES_FIRST = {   // the same five sites and the same table, 0x328 lower
+	{ 0x0005F094, 0x0005F11C, 0x0005F190 },
+	{ 0x000576FC, 0x00057708 },
+	{ 0x00057244, 0x00057278 },
+	{ 0x00074DF4, 0x00074DF8 },
+};
+}
+
+const Model3::Fv2Sites *Model3::fv2_sites() const
+{
+	if (set == "fvipers2") return &FV2_SITES_REV_A;
+	if (set == "fvipers2o") return &FV2_SITES_FIRST;
+	return nullptr;
+}
+
 int Model3::unlock_roster(bool on)
 {
-	if (set != "fvipers2") return -1;
+	const Fv2Sites *s = fv2_sites();
+	if (!s) return -1;
 	struct Site { uint32_t at, sega, ours; };
-	static const Site SITES[] = {
-		{ 0x0005F3BC, 0x2C8000C0, 0x2C800000 },   // cmpwi r0,192  -> cmpwi r0,0     the gate
-		{ 0x0005F444, 0x3800000E, 0x3800000D },   // li r0,14      -> li r0,13       the left wrap
-		{ 0x0005F4B8, 0x2C80000E, 0x2C80000D },   // cmpwi r0,14   -> cmpwi r0,13    the right bound
+	const Site SITES[] = {
+		{ s->roster[0], 0x2C8000C0, 0x2C800000 },   // cmpwi r0,192  -> cmpwi r0,0     the gate
+		{ s->roster[1], 0x3800000E, 0x3800000D },   // li r0,14      -> li r0,13       the left wrap
+		{ s->roster[2], 0x2C80000E, 0x2C80000D },   // cmpwi r0,14   -> cmpwi r0,13    the right bound
 	};
 	// Read before each write: this game's program is a gzip the boot stub inflates into RAM, so anything but the
 	// instruction that belongs there means this is not the moment, and nothing is written. Each site stands on its
@@ -1737,7 +1780,7 @@ constexpr uint32_t FV2_MODE_SUB = 0x0058FD99;
 // screen having nothing above or below the row to move to.
 int Model3::fv2_colour(int player) const
 {
-	if (set != "fvipers2" || player < 0 || player > 1) return -1;
+	if (!is_fv2() || player < 0 || player > 1) return -1;
 	constexpr uint32_t REC[2] = { 0x00700500, 0x00707500 };
 	const uint32_t at = REC[player] + 185;
 	if (ram.size() <= at) return -1;
@@ -1748,7 +1791,7 @@ int Model3::fv2_colour(int player) const
 // checks are written against, player 1's first.
 int Model3::fv2_cursor(int player) const
 {
-	if (set != "fvipers2" || player < 0 || player > 1) return -1;
+	if (!is_fv2() || player < 0 || player > 1) return -1;
 	constexpr uint32_t CURSOR = 0x00279668;
 	if (ram.size() <= CURSOR + 1) return -1;
 	return ram[(CURSOR + uint32_t(player)) ^ 3];
@@ -1756,7 +1799,7 @@ int Model3::fv2_cursor(int player) const
 
 int Model3::fv2_task_state() const
 {
-	if (set != "fvipers2" || ram.size() <= FV2_TASK_ENTRY1 + 3) return -1;
+	if (!is_fv2() || ram.size() <= FV2_TASK_ENTRY1 + 3) return -1;
 	return int(*reinterpret_cast<const uint32_t *>(&ram[FV2_TASK_ENTRY1]));   // (word() wants it writable)
 }
 
@@ -1788,8 +1831,9 @@ int Model3::fv2_task_state() const
 // 2 and 3, and positions 0 and 1 must get Sega's own instructions back.
 int Model3::honey_costume(bool on)
 {
-	if (set != "fvipers2") return -1;
-	constexpr uint32_t ARMOUR_TEST = 0x00057A24, WIN_TEST = 0x00057A30;
+	const Fv2Sites *s = fv2_sites();
+	if (!s) return -1;
+	const uint32_t ARMOUR_TEST = s->honey[0], WIN_TEST = s->honey[1];
 	constexpr uint32_t AS_SEGA_WROTE_IT[2] = { 0x41820040, 0x2C80001D };   // beq +0x40 ; cmpwi r0,29
 	constexpr uint32_t ALWAYS[2] = { 0x60000000, 0x2C80FFFF };             // nop       ; cmpwi r0,-1
 	const uint32_t *from = on ? AS_SEGA_WROTE_IT : ALWAYS;
@@ -1809,54 +1853,54 @@ int Model3::honey_costume(bool on)
 // player (docs/fv2-honey.md).
 void Model3::fv2_redo_fighter_model(int player)
 {
-	if (set != "fvipers2" || player < 0 || player > 1) return;
+	const Fv2Sites *s = fv2_sites();
+	if (!s || player < 0 || player > 1) return;
 	constexpr uint32_t BLOCK[2] = { 0x0070EC00, 0x0070ED00 };
-	constexpr uint32_t ENTRY[2] = { 0x0005756C, 0x000575A0 };
 	if (ram.size() <= BLOCK[player] + 8) return;
-	word(ram, BLOCK[player] + 4) = ENTRY[player];
+	word(ram, BLOCK[player] + 4) = s->model_entry[player];
 	word(ram, BLOCK[player]) |= 1;   // (already set while the select screen is up; set anyway, for anywhere else)
 }
 
 int Model3::fv2_survival()
 {
-	if (set != "fvipers2" || ram.size() <= FV2_SURVIVAL_FLAG) return -1;
+	if (!is_fv2() || ram.size() <= FV2_SURVIVAL_FLAG) return -1;
 	return ram[FV2_SURVIVAL_FLAG ^ 3] ? 1 : 0;
 }
 
 void Model3::fv2_set_survival(bool on)
 {
-	if (set != "fvipers2" || ram.size() <= FV2_SURVIVAL_FLAG) return;
+	if (!is_fv2() || ram.size() <= FV2_SURVIVAL_FLAG) return;
 	ram[FV2_SURVIVAL_FLAG ^ 3] = on ? 1 : 0;
 	ram[FV2_SURVIVAL_SETTING ^ 3] = on ? 1 : 0;
 }
 
 int Model3::fv2_random_chara()
 {
-	if (set != "fvipers2" || ram.size() <= FV2_RANDOM_CHARA) return -1;
+	if (!is_fv2() || ram.size() <= FV2_RANDOM_CHARA) return -1;
 	return ram[FV2_RANDOM_CHARA ^ 3] ? 1 : 0;
 }
 
 void Model3::fv2_set_random_chara(bool on)
 {
-	if (set != "fvipers2" || ram.size() <= FV2_RANDOM_CHARA) return;
+	if (!is_fv2() || ram.size() <= FV2_RANDOM_CHARA) return;
 	ram[FV2_RANDOM_CHARA ^ 3] = on ? 1 : 0;
 }
 
 int Model3::fv2_mode() const
 {
-	if (set != "fvipers2" || ram.size() <= FV2_MODE_SUB) return -1;
+	if (!is_fv2() || ram.size() <= FV2_MODE_SUB) return -1;
 	return ram[FV2_MODE_MAIN ^ 3];
 }
 
 int Model3::fv2_submode() const
 {
-	if (set != "fvipers2" || ram.size() <= FV2_MODE_SUB) return -1;
+	if (!is_fv2() || ram.size() <= FV2_MODE_SUB) return -1;
 	return ram[FV2_MODE_SUB ^ 3];
 }
 
 int Model3::fv2_bonus_stage()
 {
-	if (set != "fvipers2" || ram.size() <= FV2_BONUS_STAGE) return -1;
+	if (!is_fv2() || ram.size() <= FV2_BONUS_STAGE) return -1;
 	return ram[FV2_BONUS_STAGE ^ 3] ? 1 : 0;
 }
 
@@ -1898,7 +1942,7 @@ constexpr uint32_t FV2_VS_FINISH = 0x00120558;         // the operator setting t
 //   ROUND TIME VS    0x00120556   one byte, 20 to 60 by 5, factory 45   -- the round's length, in seconds
 constexpr uint32_t FV2_MATCH_COUNT_VS = 0x0012054D;
 constexpr uint32_t FV2_ROUND_TIME_VS = 0x00120556;
-constexpr uint32_t FV2_FIGHTER_PTR[2] = { 0x0007511C, 0x00075120 };
+// (the two fighter records' pointers are in the program and move with it: Model3::fv2_sites)
 constexpr uint32_t FV2_LIFE_IN_BLOCK = 0x66, FV2_LIFE_MAX_IN_BLOCK = 0x68;
 constexpr uint16_t FV2_LIFE_PLAUSIBLE = 2000;          // a starting life above this is not a fighter's block
 // The game's OWN "no round clock" switch, and it is not a value to hold: fv2_game_FIGHT_DSP reads
@@ -1916,7 +1960,7 @@ constexpr uint32_t FV2_CB_DISP = 0x0011F04C;
 // the sub-state run and then pushing the game back runs it twice.
 int Model3::fv2_submode_request() const
 {
-	if (set != "fvipers2" || ram.size() <= FV2_SUBMODE_REQUEST) return -1;
+	if (!is_fv2() || ram.size() <= FV2_SUBMODE_REQUEST) return -1;
 	return ram[FV2_SUBMODE_REQUEST ^ 3];
 }
 
@@ -1926,7 +1970,7 @@ int Model3::fv2_submode_request() const
 // versus to GAME OVER, or hands the winner a ladder -- is not left waiting to run the instant the panel goes.
 void Model3::fv2_hold_submode()
 {
-	if (set != "fvipers2" || ram.size() <= FV2_SUBMODE_REQUEST) return;
+	if (!is_fv2() || ram.size() <= FV2_SUBMODE_REQUEST) return;
 	const int sub = fv2_submode();
 	if (sub < 0 || sub > 255) return;
 	ram[FV2_SUBMODE_REQUEST ^ 3] = uint8_t(sub);
@@ -1935,7 +1979,7 @@ void Model3::fv2_hold_submode()
 // The sub-state cut short: the next one asked for, and the mode left alone.
 void Model3::fv2_cut_submode()
 {
-	if (set != "fvipers2" || ram.size() <= FV2_SUBMODE_REQUEST) return;
+	if (!is_fv2() || ram.size() <= FV2_SUBMODE_REQUEST) return;
 	const int sub = fv2_submode();
 	if (sub < 0 || sub >= 255) return;
 	ram[FV2_SUBMODE_REQUEST ^ 3] = uint8_t(sub + 1);
@@ -1970,7 +2014,7 @@ bool Model3::fv2_on_title() const
 // ROUND_MASK_DSP into it, every frame.
 bool Model3::fv2_park_stage_select()
 {
-	if (set != "fvipers2" || ram.size() <= FV2_SUBMODE_REQUEST) return false;
+	if (!is_fv2() || ram.size() <= FV2_SUBMODE_REQUEST) return false;
 	const int mode = fv2_mode();
 	if (mode != 4 && mode != 5) return false;   // SEL_INT, SEL_DSP: nowhere else does 2 mean STAGE_SEL
 	ram[FV2_SUBMODE_REQUEST ^ 3] = FV2_SEL_STAGE_SEL_INT;
@@ -1980,7 +2024,7 @@ bool Model3::fv2_park_stage_select()
 // And let go: DECIDE_INT asked for, once, which is the sub-state SELECT would have gone to on its own.
 bool Model3::fv2_leave_stage_select()
 {
-	if (set != "fvipers2" || ram.size() <= FV2_SUBMODE_REQUEST) return false;
+	if (!is_fv2() || ram.size() <= FV2_SUBMODE_REQUEST) return false;
 	const int mode = fv2_mode();
 	if (mode != 4 && mode != 5) return false;
 	ram[FV2_SUBMODE_REQUEST ^ 3] = FV2_SEL_DECIDE_INT;
@@ -2005,7 +2049,7 @@ bool Model3::fv2_leave_stage_select()
 // did not, -1 for a game this isn't known for or a scene the draw cannot return.
 int Model3::fv2_hold_stage(int scene)
 {
-	if (set != "fvipers2" || scene < 1 || scene > 26) return -1;
+	if (!is_fv2() || scene < 1 || scene > 26) return -1;
 	if (ram.size() <= FV2_STAGE_DRAW + FV2_STAGE_DRAW_N) return -1;
 	if (!fv2_draw_held) {
 		for (int i = 0; i < FV2_STAGE_DRAW_N; i++) fv2_draw_was[i] = ram[(FV2_STAGE_DRAW + uint32_t(i)) ^ 3];
@@ -2025,7 +2069,7 @@ int Model3::fv2_hold_stage(int scene)
 // day the rule matters.
 int Model3::fv2_release_stage()
 {
-	if (set != "fvipers2" || !fv2_draw_held) return 0;
+	if (!is_fv2() || !fv2_draw_held) return 0;
 	if (ram.size() <= FV2_STAGE_DRAW + FV2_STAGE_DRAW_N) return -1;
 	for (int i = 0; i < FV2_STAGE_DRAW_N; i++)
 		ram[(FV2_STAGE_DRAW + uint32_t(i)) ^ 3] = fv2_draw_was[i];
@@ -2038,7 +2082,7 @@ int Model3::fv2_release_stage()
 // versus and through a training.
 int Model3::fv2_players() const
 {
-	if (set != "fvipers2" || ram.size() <= FV2_PLAYERS) return -1;
+	if (!is_fv2() || ram.size() <= FV2_PLAYERS) return -1;
 	return ram[FV2_PLAYERS ^ 3];
 }
 
@@ -2047,13 +2091,13 @@ int Model3::fv2_players() const
 // touched here, so what is lent for the length of a way out is given back without changing anything of theirs.
 int Model3::fv2_vs_finish() const
 {
-	if (set != "fvipers2" || ram.size() <= FV2_VS_FINISH) return -1;
+	if (!is_fv2() || ram.size() <= FV2_VS_FINISH) return -1;
 	return ram[FV2_VS_FINISH ^ 3];
 }
 
 bool Model3::fv2_set_vs_finish(int v)
 {
-	if (set != "fvipers2" || ram.size() <= FV2_VS_FINISH) return false;
+	if (!is_fv2() || ram.size() <= FV2_VS_FINISH) return false;
 	ram[FV2_VS_FINISH ^ 3] = uint8_t(v);
 	return true;
 }
@@ -2063,26 +2107,26 @@ bool Model3::fv2_set_vs_finish(int v)
 // byte to read, which is every program but this one.
 int Model3::fv2_rounds_vs() const
 {
-	if (set != "fvipers2" || ram.size() <= FV2_MATCH_COUNT_VS) return -1;
+	if (!is_fv2() || ram.size() <= FV2_MATCH_COUNT_VS) return -1;
 	return ram[FV2_MATCH_COUNT_VS ^ 3];
 }
 
 bool Model3::fv2_set_rounds_vs(int v)
 {
-	if (set != "fvipers2" || ram.size() <= FV2_MATCH_COUNT_VS) return false;
+	if (!is_fv2() || ram.size() <= FV2_MATCH_COUNT_VS) return false;
 	ram[FV2_MATCH_COUNT_VS ^ 3] = uint8_t(v);
 	return true;
 }
 
 int Model3::fv2_round_time_vs() const
 {
-	if (set != "fvipers2" || ram.size() <= FV2_ROUND_TIME_VS) return -1;
+	if (!is_fv2() || ram.size() <= FV2_ROUND_TIME_VS) return -1;
 	return ram[FV2_ROUND_TIME_VS ^ 3];
 }
 
 bool Model3::fv2_set_round_time_vs(int v)
 {
-	if (set != "fvipers2" || ram.size() <= FV2_ROUND_TIME_VS) return false;
+	if (!is_fv2() || ram.size() <= FV2_ROUND_TIME_VS) return false;
 	ram[FV2_ROUND_TIME_VS ^ 3] = uint8_t(v);
 	return true;
 }
@@ -2094,7 +2138,7 @@ bool Model3::fv2_set_round_time_vs(int v)
 // so that bit is the difference between another round of this match and this match being over.
 bool Model3::fv2_match_over() const
 {
-	if (set != "fvipers2" || ram.size() <= FV2_ADV_INFO_STATUS + 4) return false;
+	if (!is_fv2() || ram.size() <= FV2_ADV_INFO_STATUS + 4) return false;
 	uint32_t v = 0;
 	for (int i = 0; i < 4; i++) v = v << 8 | ram[(FV2_ADV_INFO_STATUS + uint32_t(i)) ^ 3];
 	return (v & FV2_MATCH_OVER) != 0;
@@ -2106,7 +2150,7 @@ bool Model3::fv2_match_over() const
 // to end at frame 3000 and the game fought another round at 3010 and four more after it.
 void Model3::fv2_hold_match_over()
 {
-	if (set != "fvipers2" || ram.size() <= FV2_ADV_INFO_STATUS + 4) return;
+	if (!is_fv2() || ram.size() <= FV2_ADV_INFO_STATUS + 4) return;
 	uint8_t &high = ram[FV2_ADV_INFO_STATUS ^ 3];
 	high = uint8_t(high | (FV2_MATCH_OVER >> 24));
 }
@@ -2128,7 +2172,7 @@ void Model3::fv2_hold_match_over()
 // own way out does not call this at all.
 int Model3::fv2_end_match()
 {
-	if (set != "fvipers2" || ram.size() <= FV2_ADV_INFO_STATUS + 4) return -1;
+	if (!is_fv2() || ram.size() <= FV2_ADV_INFO_STATUS + 4) return -1;
 	const int mode = fv2_mode(), sub = fv2_submode();
 	if ((mode != 6 && mode != 7) || (sub != 11 && sub != 12)) return -1;
 	uint8_t &high = ram[FV2_ADV_INFO_STATUS ^ 3];        // the bit is in the top byte; the rest is left alone
@@ -2145,7 +2189,7 @@ int Model3::fv2_end_match()
 // instructions, not a lever invented here.
 void Model3::fv2_request_game_over()
 {
-	if (set != "fvipers2" || ram.size() <= FV2_MODE_REQUEST) return;
+	if (!is_fv2() || ram.size() <= FV2_MODE_REQUEST) return;
 	ram[FV2_MODE_REQUEST ^ 3] = FV2_MODE_OVER_INT;
 }
 
@@ -2170,7 +2214,7 @@ void Model3::fv2_request_game_over()
 // not the block we think), -1 for a game this isn't known for.
 int Model3::fv2_rematch(uint32_t entry1_live, uint32_t entry2_live)
 {
-	if (set != "fvipers2" || ram.size() <= FV2_TASK_ENTRY2 + 3) return -1;
+	if (!is_fv2() || ram.size() <= FV2_TASK_ENTRY2 + 3) return -1;
 	auto refill = [&](int who) {
 		const int m = fv2_life_max(who);
 		return m > 0 && fv2_set_life(who, m);
@@ -2197,7 +2241,7 @@ int Model3::fv2_rematch(uint32_t entry1_live, uint32_t entry2_live)
 // be put back is known before it is stopped (fv2_rematch above).
 int Model3::fv2_task2_state() const
 {
-	if (set != "fvipers2" || ram.size() <= FV2_TASK_ENTRY2 + 3) return -1;
+	if (!is_fv2() || ram.size() <= FV2_TASK_ENTRY2 + 3) return -1;
 	return int(*reinterpret_cast<const uint32_t *>(&ram[FV2_TASK_ENTRY2]));
 }
 
@@ -2205,7 +2249,7 @@ int Model3::fv2_task2_state() const
 // unsigned once it reported 65535 and lengthened a screen that was meant to be shortened.
 int Model3::fv2_screen_timer() const
 {
-	if (set != "fvipers2" || ram.size() <= FV2_SCREEN_TIMER + 1) return 0;
+	if (!is_fv2() || ram.size() <= FV2_SCREEN_TIMER + 1) return 0;
 	return int16_t(ram[FV2_SCREEN_TIMER ^ 3] << 8 | ram[(FV2_SCREEN_TIMER + 1) ^ 3]);
 }
 
@@ -2215,7 +2259,7 @@ int Model3::fv2_screen_timer() const
 // lever there is.
 void Model3::fv2_expire_screen()
 {
-	if (set != "fvipers2" || ram.size() <= FV2_SCREEN_TIMER + 1) return;
+	if (!is_fv2() || ram.size() <= FV2_SCREEN_TIMER + 1) return;
 	ram[FV2_SCREEN_TIMER ^ 3] = uint8_t(FV2_SCREEN_TIMER_EDGE >> 8);
 	ram[(FV2_SCREEN_TIMER + 1) ^ 3] = uint8_t(FV2_SCREEN_TIMER_EDGE);
 }
@@ -2224,7 +2268,7 @@ void Model3::fv2_expire_screen()
 // read zero since the K.O. and does not tell CONTINUE and GAME OVER apart.
 int Model3::fv2_scene_index() const
 {
-	if (set != "fvipers2" || ram.size() <= FV2_SCENE_INDEX) return -1;
+	if (!is_fv2() || ram.size() <= FV2_SCENE_INDEX) return -1;
 	return ram[FV2_SCENE_INDEX ^ 3];
 }
 
@@ -2245,7 +2289,7 @@ void Model3::fv2_attract_to_title()
 	constexpr uint32_t FV2_ADV_LIST_AT = 0x00580DFC;     // where the attract sequencer is in its list
 	constexpr uint32_t FV2_ADV_TIMER = 0x00580DD2;       // how long the entry it is on still has
 	constexpr uint8_t FV2_ADV_LAST_ENTRY = 14;
-	if (set != "fvipers2" || ram.size() <= FV2_ADV_LIST_AT + 1) return;
+	if (!is_fv2() || ram.size() <= FV2_ADV_LIST_AT + 1) return;
 	ram[FV2_ADV_LIST_AT ^ 3] = FV2_ADV_LAST_ENTRY;
 	ram[FV2_ADV_TIMER ^ 3] = 0x7F;                       // (a halfword, big-endian: 0x7FFF)
 	ram[(FV2_ADV_TIMER + 1) ^ 3] = 0xFF;
@@ -2258,8 +2302,9 @@ void Model3::fv2_attract_to_title()
 // guard that actually catches a block which is not a fighter's.
 uint32_t Model3::fv2_fighter(int player) const
 {
-	if (set != "fvipers2") return 0;
-	const uint32_t at = FV2_FIGHTER_PTR[player == 2 ? 1 : 0];
+	const Fv2Sites *s = fv2_sites();
+	if (!s) return 0;
+	const uint32_t at = s->fighter_ptr[player == 2 ? 1 : 0];
 	if (ram.size() <= at + 3) return 0;
 	const uint32_t block = *reinterpret_cast<const uint32_t *>(&ram[at]);
 	return block + FV2_LIFE_MAX_IN_BLOCK + 1 < ram.size() ? block : 0;
@@ -2298,7 +2343,7 @@ bool Model3::fv2_set_life(int player, int v)
 // loads that block from its backup and this is a working copy. Returns 1 when it had to write.
 int Model3::fv2_freeze_timer(bool on)
 {
-	if (set != "fvipers2" || ram.size() <= FV2_CB_DISP + 3) return -1;
+	if (!is_fv2() || ram.size() <= FV2_CB_DISP + 3) return -1;
 	uint8_t &low = ram[(FV2_CB_DISP + 3) ^ 3];    // bit 0 of the word is the lowest bit of its last byte
 	const uint8_t want = uint8_t(on ? (low | 1) : (low & ~1));
 	if (low == want) return 0;

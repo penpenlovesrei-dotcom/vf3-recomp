@@ -431,7 +431,8 @@ release, and it has no sound ROMs in it at all: it carries the sound as CRI's ow
 reads and plays in the sound board's place -- the music, the effects and the voices, with the game's own
 commands looked up in the bank rather than matched by ear. The two ways of playing it stand apart, and nothing
 is borrowed between them: from your `fvipers2` set alone, or from the package alone --
-[yakuza/README.md](yakuza/README.md).
+[yakuza/README.md](yakuza/README.md). The menu is the same page either way, every row of it: the first
+release's own addresses were measured on its own program, rather than Revision A's being pointed at it.
 
 ## Credits
 

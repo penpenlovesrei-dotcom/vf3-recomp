@@ -1318,8 +1318,10 @@ struct Game
 	// again from RAM as it stands, it agrees and runs natively. A game that patched nothing has nothing to do
 	// here -- Virtua Fighter 3 never comes past the first line.
 	bool rebuilt_after_boot = false;   // (the check below is made once, when the boot is over)
-	// A PROFILE THAT DECLARES NO BOOT -- boot_frames 0, because nothing of that program's boot was ever measured,
-	// as for the first release -- reaches the check below at FRAME 0, when the program RAM is still all zeros. Built
+	// A PROFILE THAT DECLARES NO BOOT -- boot_frames 0, because nothing of that program's boot was ever measured
+	// -- reaches the check below at FRAME 0, when the program RAM is still all zeros. (The first release was such
+	// a profile until its boot was measured: 960 frames, the same as Revision A's, the two programs walking the
+	// same state through the same transitions at the same frames. It now declares it, and comes here once.) Built
 	// from that, the recompiler holds nothing and agrees with nothing: 0 instructions, and not one word in
 	// disagreement left to ask for another try. The game then runs on the interpreter for good, which is a sixth of
 	// its speed (49 frames a second in the window against 57, measured the 2026-12-01). So a build that yields NO
@@ -1781,7 +1783,7 @@ struct Game
 	}
 	void honey_tick(bool up_now, bool down_now)
 	{
-		if (board.profile != &m3::FV2_REV_A) return;
+		if (!m3::is_fv2(board.profile)) return;
 		const bool on_select = board.fv2_task_state() == 5;
 		if (on_select && !honey_on_select) {   // the screen just opened: back to the first costume
 			honey_cycle = 0;
@@ -1895,7 +1897,7 @@ struct Game
 	}
 	void kuhn_tick(bool up_now, bool down_now)
 	{
-		if (board.profile != &m3::FV2_REV_A) return;
+		if (!m3::is_fv2(board.profile)) return;
 		const bool on_select = board.fv2_task_state() == 5;
 		if (on_select && !kuhn_on_select) {   // the screen just opened: nothing watched yet
 			kuhn_cycle = 0;
@@ -2449,13 +2451,14 @@ int main(int argc, char **argv)
 	// a pack folder may hold anything else the player keeps there, and pages of texture memory are not to be
 	// spent on folders nobody asked for.
 	//
-	// HIS GAME ONLY. A pack loaded is Raster::resolve_hd installed for every polygon of every picture, and that
-	// is exactly what Virtua Fighter 3 is not to feel: it shares this program and settings.ini with him.
+	// HIS GAME ONLY -- either release of it. A pack loaded is Raster::resolve_hd installed for every polygon of
+	// every picture, and that is exactly what Virtua Fighter 3 is not to feel: it shares this program and
+	// settings.ini with him.
 	// Imai Toonz Portraits (Display > Imai Toonz Portraits): where the pictures are read from, and Sega's own
 	// two sheets as they came out of the zip. Both are kept out here because the line in the menu needs them.
 	std::string toonz_dir;
 	std::vector<uint8_t> sega_portraits;
-	if (board.profile == &m3::FV2_REV_A) {
+	if (m3::is_fv2(board.profile)) {
 		std::error_code ec;
 		std::string pack = data + "/texture_replacement";
 		if (!std::filesystem::is_directory(pack, ec)) pack = data + "/texture_remplacement";
@@ -3435,7 +3438,7 @@ int main(int argc, char **argv)
 				// portraits came out with a piece of itself repeated against the right edge. The HUD belongs to
 				// GAME, Sega's modes 6 and 7, and to no other screen.
 				const int gmode = board.fv2_mode();
-				const bool mine = cfg.wide_hud && board.profile == &m3::FV2_REV_A && (gmode == 6 || gmode == 7);
+				const bool mine = cfg.wide_hud && m3::is_fv2(board.profile) && (gmode == 6 || gmode == 7);
 				hud_top = mine ? cuts(0, HUD_TOP_ROWS) : HudCut();
 				hud_foot = mine ? cuts(video::H - HUD_FOOT_ROWS, video::H) : HudCut();
 				// THE CLOCK BLINKS AT TEN SECONDS, AND THE BAND MUST NOT BLINK WITH IT. The top band is spread by
@@ -4328,8 +4331,9 @@ int main(int argc, char **argv)
 			[&] { return on_off(cfg.hud); },
 			[&](int) { cfg.hud = !cfg.hud; cfg_dirty = true; } });
 		// Fighting Vipers 2's HUD spread to the edges of a picture wider than 4:3 (the drawing is in compose,
-		// HudCut above). Revision A only: the bands' depths and the timer's field were measured on its layer.
-		if (board.profile == &m3::FV2_REV_A)
+		// HudCut above). Either release: what was measured is the bands' depths and the timer's field on the
+		// game's own 2D layer, and the two releases draw that layer the same (model3.cpp).
+		if (m3::is_fv2(board.profile))
 			p.items.push_back({ tr::D_WIDE_HUD, tr::D_WIDE_HUD_HELP,
 				[&] { return on_off(cfg.wide_hud); },
 				[&](int) { cfg.wide_hud = !cfg.wide_hud; cfg_dirty = true; },
@@ -4514,7 +4518,7 @@ int main(int argc, char **argv)
 			else fv2::restore_portrait_sheets(board.set, board.vrom, sega_portraits);
 			fprintf(stderr, "Display > Imai Toonz Portraits: %s\n", cfg.toonz ? "on" : "off");
 		};
-		if (board.profile == &m3::FV2_REV_A)   // (his game only: the two offsets were measured on it)
+		if (m3::is_fv2(board.profile))   // (his game only, either release: the offsets are the shared VROM's)
 			p.items.push_back({ tr::D_TOONZ, tr::D_TOONZ_HELP,
 				[&] { return on_off(cfg.toonz); },
 				[toonz_flip](int) { toonz_flip(); }, toonz_flip });
@@ -5247,9 +5251,10 @@ int main(int argc, char **argv)
 		// Fighting Vipers 2's own four modes: Arcade, Versus, Survival, Random. Arcade is the game its own
 		// cabinet starts; the other three the cabinet keeps behind the operator's buttons. They are the game's,
 		// not this port's: a row asks for one and hands the game a press of Start (fv2_modes.h, fv2_versus.h).
-		// Their names are the game's own, as it prints them, so they are not translated. Revision A only (the
-		// addresses are that build's), and not while anything online is on.
-		const bool fv2_mode_rows = board.profile == &m3::FV2_REV_A && online.phase() == Online::Phase::off;
+		// Their names are the game's own, as it prints them, so they are not translated. Either release -- the
+		// bytes they pull are work RAM, which the two lay out identically, and the program's own addresses they
+		// need are the sites table's (model3.cpp) -- and not while anything online is on.
+		const bool fv2_mode_rows = m3::is_fv2(board.profile) && online.phase() == Online::Phase::off;
 		if (fv2_mode_rows) {
 			// A row starts a game in that mode: the menu closes and the game is handed a real press of Start, as
 			// choosing a mode on a console does. It is not a setting, so it carries no yes and no no -- the mode
@@ -6520,7 +6525,7 @@ int main(int argc, char **argv)
 			// questions this port asks of them. A transition log and not a dump: ten thousand identical lines
 			// hide the one frame that matters, and every rule in fv2_versus.h and model3.cpp was settled by
 			// reading a sequence like this one.
-			if (board.profile == &m3::FV2_REV_A && getenv("VF3_FV2_TRACE")) {
+			if (m3::is_fv2(board.profile) && getenv("VF3_FV2_TRACE")) {
 				static int was[6] = { -1, -1, -1, -1, -1, -1 };
 				const int now[6] = { board.fv2_mode(), board.fv2_submode(), board.fv2_scene_index(),
 				                     board.fv2_in_attract() ? 1 : 0, board.fv2_on_title() ? 1 : 0,
@@ -6539,7 +6544,7 @@ int main(int argc, char **argv)
 			// VF3_FV2_GO_HOME=<frame>: the way out of a match asked for at that game frame, once, so a
 			// scripted ONE-player run can measure it (fv2_versus.h says why it cannot be reached by playing).
 			// VF3_FV2_GO_HOME_TITLE=1 for EXIT's road instead of CHANGE YOUR VIPER's.
-			if (board.profile == &m3::FV2_REV_A) {
+			if (m3::is_fv2(board.profile)) {
 				static const char *const go = getenv("VF3_FV2_GO_HOME");
 				static bool went = false;
 				if (go && !went && game_frame >= uint64_t(atoll(go))) {

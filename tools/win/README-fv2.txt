@@ -66,22 +66,33 @@ in Game > Version.
 NOTHING IS SHARED BETWEEN THE TWO WAYS. The zip plays through the arcade's own sound board, the
 archive through the bank SEGA recorded for it, and neither reads a byte of the other's files.
 
-AND THE ARCHIVE IS THE GAME'S FIRST RELEASE, not Revision A -- the same arenas and the same
-textures, a different program. Everything this port adds to Revision A was found by measuring
-Revision A's program, address by address, so none of it is offered from the archive:
+AND THE ARCHIVE IS THE GAME'S FIRST RELEASE, not Revision A -- the same arenas, the same textures
+and the same data ROMs (33 of the 37 in the two MAME sets are one name and one CRC32 on both; the
+four that differ are the program EPROMs), a different program. THE ESCAPE MENU IS THE SAME PAGE
+EITHER WAY ALL THE SAME, row for row, which took measuring this program instead of trusting the
+other one's addresses:
 
-  no free play (the archive's coin setting is the operator's, so you coin it up as a cabinet)
-  no mode rows -- no Arcade, Versus, Random, Survival or Training on the first page
-  no hidden fighters, no Kuhn's extra colours, no Honey's fourth costume
-  no portraits and no name plates
-  no Game > Play style, no Display > Widescreen HUD, no Display > Imai Toonz Portraits
+  ITS WORK RAM IS LAID OUT IDENTICALLY -- the modes, the match, the select screen, the fighters'
+  records, the operator's settings. Twelve bytes of that state were logged on every one of 3500
+  frames played from each archive, through the boot and the whole attract loop: the same values
+  at the same frames, fifteen transitions, frame for frame, on programs that compile to 69716 and
+  66247 instructions. The backup RAM came out identical to the byte, all 131072 of them.
 
-Online keeps its own row, where every other game has it. The Escape menu is therefore a shorter
-page than the one the arcade set gives, and that is the whole of the difference.
+  WHAT MOVES IS THE PROGRAM ITSELF. Revision A has 0x328 bytes more in the stretch that holds
+  everything this port writes into, so the hidden fighters' three instructions, Honey's two, the
+  select's two model entries and the fighters' pointer table all sit 0x328 lower here. Each was
+  found by searching this program for the instructions around Revision A's, taken only where
+  there was one match and no second; then each lever was pulled on the running game and put
+  straight back, which answers yes only when every word it writes held the instruction SEGA wrote
+  there. All five answered yes, from this program's own addresses.
 
-That is on purpose. Those are writes to fixed addresses, and the same addresses in another
-release's program are another program's: guessing them would break the game rather than add to
-it. The archive plays the game itself, with its picture, its speed and its sound.
+So free play, the mode rows (Arcade, Versus, Random, Survival, Training), the hidden fighters,
+Kuhn's extra colours, Honey's fourth costume, the portraits, the name plates, Game > Play style,
+Display > Widescreen HUD and Display > Imai Toonz Portraits are all here. The boot is skipped and
+the game comes up free exactly as it does from the zip, Play style being the row that chooses.
+
+The two programs keep their own saved settings side by side (eeprom-fvipers2 and
+eeprom-fvipers2o), because they are two programs, and online play from the archive is untested.
 
 
 The modes
