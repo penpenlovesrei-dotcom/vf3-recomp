@@ -397,8 +397,8 @@ Needs a C++20 compiler, zlib, SDL 3.4 and FreeType (Mac: `brew install sdl3 free
 distribution). The tools need only a C++20 compiler and zlib.
 
 ```
-make                    # build/bin/vf3 (the game), vf3run and vf3lock (the tools)
-build/bin/vf3 path/to/vf3.zip
+make                    # build/bin/fv2 (the game), vf3run and vf3lock (the tools)
+build/bin/fv2 path/to/vf3.zip
 ```
 
 The release packages: `tools/mac/package.sh` (Mac), `tools/win/build.sh` (Windows, cross-compiled with MinGW-w64),

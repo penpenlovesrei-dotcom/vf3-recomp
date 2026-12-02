@@ -62,7 +62,7 @@ if echo "$VER" | grep -qE '^v?[0-9]+(\.[0-9]+)*(-(alpha|beta|rc)[0-9]*)?(-[0-9]+
 else
 	V4=0,0,0,0
 fi
-cat > $D/vf3.rc <<RC
+cat > $D/fv2.rc <<RC
 1 ICON "$PWD/assets/icon/VF3.ico"
 1 24 "$PWD/tools/win/VirtuaFighter3.manifest"
 1 VERSIONINFO
@@ -91,20 +91,20 @@ BEGIN
   END
 END
 RC
-$T-windres $D/vf3.rc -O coff -o $D/vf3_res.o
+$T-windres $D/fv2.rc -O coff -o $D/fv2_res.o
 
 # the game: libgcc, libstdc++ and winpthreads linked in, so SDL3.dll is the only DLL it brings
 make -j$(nproc 2>/dev/null || sysctl -n hw.ncpu) CXX=${WIN_CXX:-$T-g++} OBJ=build/win/obj BIN=build/win/bin \
 	EXTRA_CFLAGS="-I$D/zlib/include" \
-	LDLIBS="$D/vf3_res.o -L$D/zlib/lib -lz -lws2_32 -lwinhttp -mwindows -static -Wl,--stack,16777216" \
+	LDLIBS="$D/fv2_res.o -L$D/zlib/lib -lz -lws2_32 -lwinhttp -mwindows -static -Wl,--stack,16777216" \
 	SDL_CFLAGS="-I$D/sdl/include" SDL_LIBS="$D/sdl/lib/libSDL3.dll.a" \
 	FT_CFLAGS="-I$D/ft/include/freetype2" FT_LIBS="$D/ft/lib/libfreetype.a" \
-	build/win/bin/vf3
+	build/win/bin/fv2
 
 # the package
 P=$D/VirtuaFighter3
 rm -rf $P && mkdir -p $P/assets
-cp build/win/bin/vf3.exe $P/VirtuaFighter3.exe
+cp build/win/bin/fv2.exe $P/VirtuaFighter3.exe
 $T-strip $P/VirtuaFighter3.exe
 cp $D/sdl/bin/SDL3.dll $P/
 mkdir -p $P/assets/icon && cp -R assets/ui assets/fonts $P/assets/ && cp assets/icon/icon.png $P/assets/icon/

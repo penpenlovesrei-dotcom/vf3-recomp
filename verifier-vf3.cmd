@@ -61,15 +61,15 @@ if "%SHOTS_OK%"=="1" (echo   IDENTIQUE) else (echo   *** DIFFERENT ***)
 
 rem L'hote complet : l'image du jeu que la fenetre affiche. Elle est reproductible
 rem (host_last.png), contrairement a host_window.png qui depend du rythme reel.
-rem Sans SDL 3 installe, la cible build/bin/vf3 n'existe pas et on saute l'essai.
-if not exist "build\bin\vf3.exe" goto :pashote
-if not exist "%UP%\build\bin\vf3.exe" (
+rem Sans SDL 3 installe, la cible build/bin/fv2 n'existe pas et on saute l'essai.
+if not exist "build\bin\fv2.exe" goto :pashote
+if not exist "%UP%\build\bin\fv2.exe" (
   echo ---- construction de l'hote d'origine ----
   pushd "%UP%"
-  "%MAKE%" CXX=g++ TMP=%SCRATCH% TEMP=%SCRATCH% TMPDIR=%SCRATCH% build/bin/vf3 -j8
+  "%MAKE%" CXX=g++ TMP=%SCRATCH% TEMP=%SCRATCH% TMPDIR=%SCRATCH% build/bin/fv2 -j8
   popd
 )
-if not exist "%UP%\build\bin\vf3.exe" goto :pashote
+if not exist "%UP%\build\bin\fv2.exe" goto :pashote
 echo.
 echo ---- l'hote complet, image du jeu ----
 if exist "%CMP%\hup" rmdir /s /q "%CMP%\hup"
@@ -86,12 +86,12 @@ set VF3_SCRIPT=%~dp0tools\scripts\vf3-match.txt
 pushd "%UP%"
 set VF3_DATA=%CMP%\hup
 del /q build\host_last.png 2> nul
-"%UP%\build\bin\vf3.exe" "%ROM%" > nul 2>&1
+"%UP%\build\bin\fv2.exe" "%ROM%" > nul 2>&1
 copy /y build\host_last.png "%CMP%\hup\last.png" > nul
 popd
 set VF3_DATA=%CMP%\hnew
 del /q build\host_last.png 2> nul
-"%~dp0build\bin\vf3.exe" "%ROM%" > nul 2>&1
+"%~dp0build\bin\fv2.exe" "%ROM%" > nul 2>&1
 copy /y build\host_last.png "%CMP%\hnew\last.png" > nul
 fc /b "%CMP%\hup\last.png" "%CMP%\hnew\last.png" > nul && echo   IDENTIQUE || echo   *** DIFFERENT ***
 set VF3_HIDDEN=

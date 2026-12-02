@@ -8,7 +8,7 @@ cd "$(dirname "$0")/../.."
 tools/mac/build_release.sh
 APP="build/release/Virtua Fighter 3 Recomp.app"
 rm -rf build/release && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/assets"
-cp build/rel/vf3 "$APP/Contents/MacOS/Virtua Fighter 3 Recomp"
+cp build/rel/fv2 "$APP/Contents/MacOS/Virtua Fighter 3 Recomp"
 strip -S -x "$APP/Contents/MacOS/Virtua Fighter 3 Recomp"   # (no debug info: it holds the build's own paths)
 cp -R assets/ui assets/fonts "$APP/Contents/Resources/assets/"
 cp assets/icon/VF3.icns "$APP/Contents/Resources/VF3.icns"

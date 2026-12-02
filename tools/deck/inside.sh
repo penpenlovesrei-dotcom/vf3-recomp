@@ -33,12 +33,12 @@ fi
 GAME_LIBS=(SDL_CFLAGS="-I$PWD/$D/sdl/include"
 	SDL_LIBS="-L$PWD/$D/sdl/lib -lSDL3 -lpthread -ldl "'-Wl,-rpath,\$$ORIGIN/lib'
 	FT_CFLAGS="-I$PWD/$D/ft/include/freetype2" FT_LIBS="$PWD/$D/ft/lib/libfreetype.a")
-make -j$(nproc) OBJ=$D/obj BIN=$D/bin "${GAME_LIBS[@]}" $D/bin/vf3
+make -j$(nproc) OBJ=$D/obj BIN=$D/bin "${GAME_LIBS[@]}" $D/bin/fv2
 
 # the package
 P=$D/VirtuaFighter3
 rm -rf $P && mkdir -p $P/lib $P/roms $P/assets
-cp $D/bin/vf3 $P/vf3
+cp $D/bin/fv2 $P/vf3
 strip $P/vf3
 cp -L $D/sdl/lib/libSDL3.so.0 $P/lib/
 mkdir -p $P/assets/icon && cp -R assets/ui assets/fonts $P/assets/ && cp assets/icon/icon.png $P/assets/icon/
@@ -51,10 +51,10 @@ tar czf $D/VirtuaFighter3Recomp-deck.tar.gz -C $D VirtuaFighter3
 # (Zen 2: AVX2), with no fused multiply-adds so every result is the same as the normal build's
 if [ -n "$DECK_FAST" ]; then
 	CXXFLAGS="-std=c++20 -O3 -g -march=x86-64-v3 -mtune=znver2 -ffp-contract=off -Wall -Wno-unused-variable -Wno-unused-but-set-variable -Wno-unused-function" \
-	make -j$(nproc) OBJ=$D/obj-fast BIN=$D/bin-fast "${GAME_LIBS[@]}" $D/bin-fast/vf3
+	make -j$(nproc) OBJ=$D/obj-fast BIN=$D/bin-fast "${GAME_LIBS[@]}" $D/bin-fast/fv2
 	F=$D/VirtuaFighter3-fast
 	rm -rf $F && cp -R $P $F
-	cp $D/bin-fast/vf3 $F/vf3 && strip $F/vf3
+	cp $D/bin-fast/fv2 $F/vf3 && strip $F/vf3
 	tar czf $D/VirtuaFighter3Recomp-deck-fast.tar.gz -C $D VirtuaFighter3-fast
 	ls -la $D/VirtuaFighter3Recomp-deck-fast.tar.gz
 fi

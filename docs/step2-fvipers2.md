@@ -358,7 +358,7 @@ That is the brief's criterion for this phase met on both the attract and a match
 
 ## 14. The windowed host: the game as it is played
 
-Everything above was measured with the headless tools. The windowed build (`build/bin/vf3`) had never run here
+Everything above was measured with the headless tools. The windowed build (`build/bin/fv2`) had never run here
 at all, SDL 3 not being installed; `pacman -S mingw-w64-x86_64-sdl3` in MSYS2 is all it needed. With it,
 Fighting Vipers 2 runs in the real app: the window, the RmlUi menu, the sound board, the inputs, the upscaling,
 the picture shapes and the 3D on the GPU.
@@ -620,7 +620,7 @@ identical to the reference over the whole fight script's 4201 frames.
 ## Building and running here
 
 SDL 3 comes from MSYS2 (`pacman -S mingw-w64-x86_64-sdl3`); FreeType is already there. With it the windowed
-`build/bin/vf3` builds too, and `jouer-fv2.cmd` opens the game. Note that SDL's pkg-config adds `-mwindows`, so
+`build/bin/fv2` builds too, and `jouer-fv2.cmd` opens the game. Note that SDL's pkg-config adds `-mwindows`, so
 the binary has no console and its messages go to `log.txt` in the data folder, not the terminal.
 
 MSYS2's g++ (16.1.0) builds `vf3run` and `vf3lock` unchanged, but `make` must be handed a writable temp directory

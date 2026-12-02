@@ -36,12 +36,12 @@ mkdir -p "$D"
 make CXX=g++ TMP="$SCRATCH" TEMP="$SCRATCH" TMPDIR="$SCRATCH" \
 	OBJ=build/win-msys/obj BIN=build/win-msys/bin \
 	LDLIBS="-lz -lws2_32 -liphlpapi -lwinhttp -mwindows -Wl,--stack,16777216" \
-	build/win-msys/bin/vf3 -j"$(nproc 2>/dev/null || echo 8)"
+	build/win-msys/bin/fv2 -j"$(nproc 2>/dev/null || echo 8)"
 
 echo "---- assembling ----"
 rm -rf "$P"
 mkdir -p "$P/assets/icon" "$P/roms"
-cp build/win-msys/bin/vf3.exe "$P/$EXE"
+cp build/win-msys/bin/fv2.exe "$P/$EXE"
 strip "$P/$EXE"
 
 # every DLL the program loads that comes from MSYS2, and then the DLLs those need, until nothing new turns up
