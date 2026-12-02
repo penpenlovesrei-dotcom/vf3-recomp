@@ -227,6 +227,12 @@ namespace {
 constexpr double FRAME_HZ = 57.524160;       // the Model 3's frame rate (the reference's timing)
 constexpr int SOUND_RATE = 44100;
 constexpr float LEVEL = 4.0f;                 // --volume 100: the board's output raised 12 dB (it peaks well under full scale), limited
+// And the package's bank, which is the other kind of source: mastered to the ceiling, where the board
+// peaks 18 dB under it. Measured over one arcade route played from the archive (176 s, the sound
+// commands captured with VF3_MIDI_LOG and replayed by yakuza/tools/sound/play_midi), loudest three
+// seconds against loudest three seconds: the board as the player hears it -20.9 dBFS, the bank -10.3,
+// so the bank was 10.7 dB louder than the same game played the other way. This brings them together.
+constexpr float BANK_LEVEL = 0.29f;
 constexpr int MAX_SCALE = 6;
 
 std::string find_assets()
@@ -1204,7 +1210,14 @@ struct Game
 	void snd_midi(uint8_t b) { if (cri_on) cri.midi_in(b); else sound.midi_in(b); }
 	void snd_run(double seconds, std::vector<int16_t> &out) { if (cri_on) cri.run(seconds, out); else sound.run(seconds, out); }
 	void snd_reset() { if (cri_on) cri.reset(); else sound.reset(); }
-	void snd_gain(double g) { cri.gain = g; sound.gain = g; }
+	// THE VOLUME, and the two sources do not take the same number. LEVEL is the arcade board's own
+	// 12 dB: its two SCSPs peak well under full scale, and the board limits the loudest moments. The
+	// package's bank is the other way round -- every one of its twenty music streams peaks at or within
+	// a hair of full scale, six of them exactly at it (measured: yakuza/tools/sound/dump_cri) -- so it
+	// takes BANK_LEVEL instead, which is measured against the board over the same game. Handed the
+	// board's 12 dB it was both four times too loud and clipped on a third of its samples, which is what
+	// "very loud, and it crackles" was.
+	void snd_gain(double v) { cri.gain = BANK_LEVEL * v; sound.gain = LEVEL * v; }
 	void snd_volumes(float music, float effects) { cri.set_volumes(music, effects); sound.set_volumes(music, effects); }
 	video::TileGen tiles;
 	// the tile lines drawn on a thread of their own as the game reaches each (their registers copied): half a
@@ -3980,7 +3993,7 @@ int main(int argc, char **argv)
 		} else fprintf(stderr, "no audio: %s\n", SDL_GetError());
 	}
 	game.sound_wait();
-	game.snd_gain(LEVEL * cfg.volume / 100.0);
+	game.snd_gain(cfg.volume / 100.0);
 	game.snd_volumes(cfg.music / 100.0f, cfg.effects / 100.0f);
 	const int frame_bytes = int(SOUND_RATE / FRAME_HZ) * 4;
 	constexpr double MATCH_QUEUED = 4.0;   // (a match's: the sound thread keeps it there, to the real clock)
@@ -4514,7 +4527,7 @@ int main(int argc, char **argv)
 			[&] { return tr::fill(tr::N_PERCENT, { { "n", std::to_string(cfg.volume) } }); },
 			[&](int d) {
 				cfg.volume = std::clamp(cfg.volume + 10 * d, 0, 100); cfg_dirty = true;
-				game.sound_do([&] { game.snd_gain(LEVEL * cfg.volume / 100.0); });
+				game.sound_do([&] { game.snd_gain(cfg.volume / 100.0); });
 			} });
 		p.items.push_back({ tr::S_MUSIC, tr::S_MUSIC_HELP,
 			[&] { return tr::fill(tr::N_PERCENT, { { "n", std::to_string(cfg.music) } }); },

@@ -104,6 +104,13 @@ private:
 	std::shared_ptr<Clip> playing_;
 	size_t at_ = 0;
 	float music_vol_ = 1.0f, effects_vol_ = 1.0f;
+	// The peak limiter's state, as the sound board keeps it (src/sound/soundboard.cpp): down at once,
+	// back up over about a tenth of a second. This bank needs it even at gain 1 -- its music is
+	// mastered to full scale, so an effect laid over the music has nowhere to go but through the
+	// ceiling, and a hard clamp there is heard as crackle.
+	double limit_ = 1.0;
+	// the slice being mixed, normalised to +-1; kept here so a frame allocates nothing
+	std::vector<double> acc_;
 
 	Voice voices_[VOICES];
 	std::map<int, std::shared_ptr<Clip>> sounds_;   // decoded effects and voices, kept: they come back

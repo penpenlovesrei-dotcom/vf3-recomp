@@ -49,6 +49,7 @@ void Sound::reset()
 	decoded_.reset();
 	for (Voice &v : voices_) { v.clip.reset(); v.at = 0; }
 	at_ = 0;
+	limit_ = 1.0;
 	wanted_ = decoding_ = -1;
 	status_ = 0;
 	args_ = 0;
@@ -283,17 +284,23 @@ void Sound::run(double seconds, std::vector<int16_t> &out)
 	std::lock_guard<std::mutex> lk(m_);
 	take_decoded();
 
+	// The music and every voice are summed in floating point, normalised to +-1 as the sound board's
+	// own mix is, and the limiter below is passed the sum. Clamping each voice as it went in was what
+	// made this bank crackle: its music is mastered to full scale, so the sum left the ceiling at the
+	// first effect and the clamp cut the tops off square.
+	acc_.assign(n * 2, 0.0);
+
 	auto mix = [&](const Clip &c, size_t &at, double v, bool loop) {
 		const size_t frames = c.pcm.size() / 2;
+		const double g = v / 32768.0;
 		for (size_t i = 0; i < n; i++) {
 			if (loop && c.looping && at >= c.loop_end) at = c.loop_start;
 			if (at >= frames) {
 				if (!loop || !c.looping) return false;   // done: the voice is free again
 				at = c.loop_start;
 			}
-			int16_t &ol = out[base + i * 2], &orr = out[base + i * 2 + 1];
-			ol = int16_t(std::clamp(int(ol) + int(c.pcm[at * 2] * v), -32768, 32767));
-			orr = int16_t(std::clamp(int(orr) + int(c.pcm[at * 2 + 1] * v), -32768, 32767));
+			acc_[i * 2] += double(c.pcm[at * 2]) * g;
+			acc_[i * 2 + 1] += double(c.pcm[at * 2 + 1]) * g;
 			at++;
 		}
 		return true;
@@ -307,6 +314,22 @@ void Sound::run(double seconds, std::vector<int16_t> &out)
 		// A sound that carries loop bounds of its own keeps going until its _off command comes, which is
 		// how the ambiences work; everything else plays once and frees its voice.
 		if (!mix(*v.clip, v.at, effects_vol_ * gain, v.clip->looping)) { v.clip.reset(); v.at = 0; }
+	}
+
+	// The same peak limiter the sound board uses, with the same ceiling and the same release
+	// (src/sound/soundboard.cpp): the loudest moments are held under -1 dBFS and come back over about
+	// a tenth of a second, so what used to be a square-topped crackle is now a dip nobody hears.
+	constexpr double CEILING = 0.891, RELEASE = 1.0 / (0.1 * 44100);
+	for (size_t i = 0; i < n; i++) {
+		double l = acc_[i * 2], r = acc_[i * 2 + 1];
+		const double peak = std::max(std::fabs(l), std::fabs(r));
+		const double want = peak > CEILING ? CEILING / peak : 1.0;
+		limit_ = want < limit_ ? want : limit_ + (want - limit_) * RELEASE;
+		l *= limit_;
+		r *= limit_;
+		int16_t &ol = out[base + i * 2], &orr = out[base + i * 2 + 1];
+		ol = int16_t(std::clamp(long(ol) + std::lround(l * 32768.0), -32768l, 32767l));
+		orr = int16_t(std::clamp(long(orr) + std::lround(r * 32768.0), -32768l, 32767l));
 	}
 }
 
