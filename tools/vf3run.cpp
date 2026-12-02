@@ -5,10 +5,10 @@
 // quits), playing an input script, and writes the CPU state and a RAM hash after every frame in the reference
 // build's format, for tools/statecmp.py.
 //   vf3run <vf3.zip> [--frames N] [--script FILE] [--state FILE] [--ram-at FRAME] [--watch ADDR] [--rec] [--quiet]
-// --sets ZIP lists the programs the zip holds. --wav FILE runs the sound board and writes what it plays. --shots DIR writes the script's screenshots there as PNG. --rec runs the recompiled code (src/rec) with the interpreter for the rest. --ram-at writes RAM after that frame to ram_<frame>.bin in the current folder (backup RAM to backup_<frame>.bin) (the tile generator's RAM and registers to tiles_<frame>.bin); --watch ADDR (hex) reports
+// --sets ZIP lists the programs the zip holds. --wav FILE runs the sound board and writes what it plays. --shots DIR writes the script's screenshots there as PNG. --hd-dump DIR writes every distinct texture a polygon samples there as a PNG, named by the hash of its content, with a textures.csv beside it (src/video/tex3d_hd.h): this is how a texture pack's images are named, so a dump is what one is made from. --rec runs the recompiled code (src/rec) with the interpreter for the rest. --ram-at writes RAM after that frame to ram_<frame>.bin in the current folder (backup RAM to backup_<frame>.bin) (the tile generator's RAM and registers to tiles_<frame>.bin); --watch ADDR (hex) reports
 // the CPU's stores to that word (--trace-pc ADDR: r3-r8 and LR each time that instruction runs; both on the interpreter). VF3_VOLUMES=music,effects (percent) sets the sound board's two volumes for --wav. VF3_POKE=addr=value
 // (hex address into --ram-at's dump, a byte; "b" first: the backup RAM's) writes RAM before every frame
-// (VF3_POKE_FRAMES=from-to: only those). VF3_FREE_PLAY=1: the coin setting FREE PLAY before the boot, as the PC way.
+// (VF3_POKE_FRAMES=from-to: only those). VF3_FREE_PLAY=1: the coin setting FREE PLAY before the boot, as the PC way. VF3_FULL_ROSTER=1: Fighting Vipers 2's hidden fighters held open every frame, as the host holds them (Game > Hidden fighters), which is what puts Del Sol, Kuhn and B.M. on the select row of a scripted run.
 // VF3_SET=vf3tb: Team Battle's profile (the zip must hold its set); VF3_MAP_OF=vf3: another profile's recompiler map (none: the interrupts' entries only);
 // VF3_TILE_LAG=1: the tile layers' lines drawn at the frame's end from the registers each line had (the host's tile
 // worker at its latest); VF3_TILE_EVERY=n: the tile layers drawn every n-th frame only (a netplay match's frames run
@@ -39,7 +39,7 @@
 
 int main(int argc, char **argv)
 {
-	std::string rom, script_path, state_path, shots, wav_path, coverage_path;
+	std::string rom, script_path, state_path, shots, wav_path, coverage_path, hd_dump;
 	long frames = -1, ram_at = -1;
 	uint32_t watch = 0xFFFFFFFF, trace_pc = 0xFFFFFFFF;
 	bool quiet = false, rec = false;
@@ -49,6 +49,7 @@ int main(int argc, char **argv)
 		else if (a == "--script" && i + 1 < argc) script_path = argv[++i];
 		else if (a == "--state" && i + 1 < argc) state_path = argv[++i];
 		else if (a == "--shots" && i + 1 < argc) shots = argv[++i];
+		else if (a == "--hd-dump" && i + 1 < argc) hd_dump = argv[++i];
 		else if (a == "--wav" && i + 1 < argc) wav_path = argv[++i];
 		else if (a == "--coverage" && i + 1 < argc) coverage_path = argv[++i];
 		else if (a == "--quiet") quiet = true;
@@ -167,6 +168,14 @@ int main(int argc, char **argv)
 	static video::Scene scene;
 	static video::Raster raster;
 	raster.resize(video::W, video::H);
+	// --hd-dump: every distinct texture a polygon samples, written as the pack names them. Entirely passive --
+	// Raster::resolve_hd is only reached at all because the dump is on (Tex3dHd::active) -- and it needs the 3D
+	// to be rasterised, so it writes nothing without --shots.
+	if (!hd_dump.empty()) {
+		std::string why;
+		if (!video::hd3d().dump_to(hd_dump, why)) fprintf(stderr, "%s\n", why.c_str());
+		else if (!quiet) printf("the 3D texture dump: into %s\n", hd_dump.c_str());
+	}
 	// VF3_TILE_LAG=1 (tests): the lines drawn as the host's tile worker can draw them at the latest, each from its
 	// registers as the line began but the tile RAM and the game's RAM as the frame ends (video/tile_worker.h)
 	static const bool tile_lag = getenv("VF3_TILE_LAG") != nullptr;
@@ -271,6 +280,20 @@ int main(int argc, char **argv)
 			printf("bytes %llu", (unsigned long long)board.frame);
 			for (const char *q = lb; q && *q; q = strchr(q, ','), q = q ? q + 1 : nullptr) printf(" %u", board.ram[(strtoul(q, nullptr, 16)) ^ 3]);
 			printf("\n");
+		}
+		// VF3_FULL_ROSTER=1: Fighting Vipers 2's hidden fighters, held open. The patch is in RAM and this game's
+		// program is a gzip the boot stub inflates, so there is nothing to patch until it has: unlock_roster reads
+		// before it writes and says whether it wrote, so calling it every frame is how the host does it too
+		// (src/host/main.cpp, hold_roster). A write leaves one word of RAM disagreeing with what the native code
+		// was made from, which turns the whole recompiler off, so with --rec it is built again -- the same answer
+		// as the host's, for the same reason.
+		if (static const bool roster = getenv("VF3_FULL_ROSTER") != nullptr; roster && board.unlock_roster(true) > 0) {
+			if (!quiet) printf("frame %llu: the hidden fighters' patch went in\n", (unsigned long long)f);
+			if (rec && rebuilt_after_boot) {
+				ppcrec::Stats st3;
+				std::vector<uint32_t> img = board.ram_program_image(board.program_image().size());
+				recompiler.build(board.cpu, img, seeds_used.data(), seeds_used.size(), &st3);
+			}
 		}
 		auto tp0 = std::chrono::steady_clock::now();
 		board.run_frame();
