@@ -1310,20 +1310,48 @@ struct Game
 	// again from RAM as it stands, it agrees and runs natively. A game that patched nothing has nothing to do
 	// here -- Virtua Fighter 3 never comes past the first line.
 	bool rebuilt_after_boot = false;   // (the check below is made once, when the boot is over)
+	// A rebuild that makes NO INSTRUCTIONS has not settled anything: it means RAM does not hold the program
+	// yet, and taking its image would leave the recompiler built from zeros for the whole session -- the
+	// interpreter running the game, which is exactly the trap of section 19 come back by another door. A
+	// profile that declares no boot (boot_frames 0, which the first release's does) reaches here at frame 0,
+	// where RAM is all zeros, so this is not a corner case: it is what that profile always does. Measured the
+	// 2026-12-02 on the Yakuza package: 66247 words reported patched, 0 instructions made, and the game ran
+	// its whole session at 49 frames a second against the 57.5 the zip gets.
+	bool rebuild_pending = false;   // RAM held no program yet: try again as it boots
+	size_t patched_words = 0;       // what the first attempt found, for the message the settling one prints
 	void rebuild_from_ram_if_stale()
 	{
-		if (!recompiled || rec.mismatch_count() == 0) return;
+		if (!recompiled) return;
 		const size_t n = rec.mismatch_count();
+		if (n == 0 && !rebuild_pending) return;
+		if (n > 0) patched_words = n;
 		std::vector<uint32_t> img = board.ram_program_image(built_image.size());
 		ppcrec::Stats st;
-		if (rec.build(board.cpu, img, board.profile->map, board.profile->map_count, &st) && rec.mismatch_count() == 0) {
+		const bool built = rec.build(board.cpu, img, board.profile->map, board.profile->map_count, &st);
+		if (built && rec.mismatch_count() == 0 && st.instructions > 0) {
 			built_image = std::move(img);
-			fprintf(stderr, "recompiled from RAM after the boot (%zu words the game had patched): %zu instructions in %.0f ms\n",
-			        n, st.instructions, st.ms);
+			const bool late = rebuild_pending;
+			rebuild_pending = false;
+			fprintf(stderr, "recompiled from RAM %s (%zu words the game had patched): %zu instructions in %.0f ms\n",
+			        late ? "once the boot had unpacked the program" : "after the boot",
+			        patched_words, st.instructions, st.ms);
+		} else if (built && st.instructions == 0) {
+			if (!rebuild_pending)
+				fprintf(stderr, "the program is not in RAM yet (this profile declares no boot): the native code "
+				        "is made again as soon as it is\n");
+			rebuild_pending = true;
 		} else {
 			fprintf(stderr, "the game patched %zu words of its own program and the rebuild didn't settle it: "
-			        "the interpreter runs everything\n", n);
+			        "the interpreter runs everything\n", patched_words);
 		}
+	}
+	// Called every frame, and costs nothing until there is something to do: the rebuild above is tried again,
+	// twice a second, until RAM holds the program. Twice a second rather than every frame because each attempt
+	// walks the whole 8 MB image; and it stops at the first one that makes code.
+	void settle_recompiler(uint64_t frame)
+	{
+		if (!rebuild_pending || frame % 30 != 0) return;
+		rebuild_from_ram_if_stale();
 	}
 	// Fighting Vipers 2's hidden fighters, if the player asked for them (settings: full_roster). The patch is in
 	// RAM, so it waits for the boot to unpack the program; Model3::unlock_roster reads before it writes and says
@@ -7066,6 +7094,7 @@ int main(int argc, char **argv)
 			if (!roll_owns()) game.publish();
 			game_frame++;
 			game.hold_roster();   // (nothing to do unless the player asked for the hidden fighters)
+			game.settle_recompiler(game_frame);   // (nothing to do unless the boot had not unpacked the program yet)
 			// a boot the player watches: the same check, once it is over
 			if (!game.rebuilt_after_boot && game_frame >= BOOT_FRAMES) { game.rebuilt_after_boot = true; game.rebuild_from_ram_if_stale(); }
 			if (game_frame == BOOT_FRAMES && !scripted && !skip_boot()) vf3net::set_versus_count(board, vf3net::random_versus_count());   // (the boot seen: as after an unseen one)

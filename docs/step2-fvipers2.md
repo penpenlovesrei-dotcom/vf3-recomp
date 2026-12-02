@@ -622,6 +622,40 @@ carries it.
 | cycles the interpreter ran without a map | 690 million | **0** |
 | frames a second | 38 | **71** |
 
+### And it was still slow in the window, for a second reason, and the window was the only place it showed
+
+The map above was measured headless, and headless the game went full speed. In the window it ran at 49 frames
+a second with the board costing 19.9 ms a frame, where Revision A from the zip -- the same binary, the same
+minute -- gave 57.5 and 3.52 ms. So the board was running on the interpreter, with a map it had.
+
+The log said it in one line, and the line had been there all along:
+
+    recompiled from RAM after the boot (66247 words the game had patched): 0 instructions in 2 ms
+
+**Zero instructions, reported as a success.** The host runs the boot unseen for `profile::boot_frames` frames
+and then rebuilds the native code from RAM, because the game patches its own program and one disagreeing word
+turns the whole recompiler off (section 19). `FV2O_REV` declares **no boot** -- its figure is 0, nothing having
+been measured on this release -- so that loop ran zero frames and the rebuild happened at frame 0, with RAM
+still all zeros. It built nothing, found nothing to disagree with it, and so passed the test
+`rec.mismatch_count() == 0`: the recompiler stayed built from zeros for the whole session, and the interpreter
+ran the game.
+
+It is section 19's trap come back by another door, and the fix is to stop trusting that test alone: a rebuild
+that makes **no instructions** has settled nothing, it means the program is not in RAM yet. The host now says
+so, and tries again twice a second until RAM holds the program:
+
+    the program is not in RAM yet (this profile declares no boot): the native code is made again as soon as it is
+    recompiled from RAM once the boot had unpacked the program (66247 words the game had patched): 66332 instructions in 86 ms
+
+| Fighting Vipers 2 in the window, 4x, the GPU renderer | the first release | Revision A |
+| --- | --- | --- |
+| before | 49 frames/s, the board 19.9 ms | 57.5, the board 3.52 ms |
+| after | **57.5 frames/s, the board 3.00 ms** | unchanged |
+
+`boot_frames` is left at 0, which is the truth: where this program reaches its SEGA logo has not been measured,
+and Revision A's 960 is not this program's to borrow. The cost of leaving it is that the player watches this
+game's own 16 seconds of boot instead of it running unseen behind the loading screen.
+
 ### And the sound is the package's own, with no arcade ROM anywhere near it
 
 The archive has neither of the sound board's two ROMs, and **nothing is borrowed to fill them**: the two ways

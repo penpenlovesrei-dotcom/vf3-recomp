@@ -74,7 +74,8 @@ CORE = src/ppc/ppc.cpp src/machine/model3.cpp src/machine/dural.cpp src/machine/
 	third_party/mame/m68000/m68000.cpp third_party/mame/m68000/m68000-decode.cpp \
 	third_party/mame/m68000/m68000-sdf.cpp third_party/mame/m68000/m68000-sdp.cpp \
 	third_party/mame/315-5881/crypt_315_5881.cpp \
-	yakuza/src/machine/par.cpp \n	yakuza/src/sound/cri.cpp yakuza/src/sound/hca.cpp yakuza/src/sound/fv2_cri.cpp
+	yakuza/src/machine/par.cpp \
+	yakuza/src/sound/cri.cpp yakuza/src/sound/hca.cpp yakuza/src/sound/fv2_cri.cpp
 
 # CRI (vgmstream, ISC -- yakuza/third_party/*/COPYING.vgmstream): the HCA decoder and the @UTF reader that
 # the Yakuza package's sound bank is read with. C, built by the C++ compiler's driver, as SLJIT below is.
